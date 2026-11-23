@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Model weights & local caches (large binaries)
+models/
+.model-cache/
+
+# Local job outputs & temporary audio
+output/
+outputs/
+jobs/
+tmp/
+*.wav
+*.flac
+*.mp3
+*.m4a
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+*.log
