@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import platform
 import shutil
+import signal
+import subprocess
 import threading
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -251,3 +255,56 @@ async def serve_job_file(job_id: str, filename: str) -> FileResponse:
         raise HTTPException(status_code=404, detail="File not found")
 
     return FileResponse(target)
+
+
+@app.post("/api/pick-folder")
+async def pick_folder() -> dict[str, Optional[str]]:
+    """Open a native OS folder picker dialog for non-technical desktop users."""
+    system = platform.system()
+    try:
+        if system == "Darwin":
+            res = subprocess.run(
+                [
+                    "osascript",
+                    "-e",
+                    'POSIX path of (choose folder with prompt "Select a folder for Erteash Stem Extractor")',
+                ],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                return {"path": res.stdout.strip().rstrip("/")}
+            return {"path": None}
+
+        if system == "Windows":
+            ps_script = (
+                "Add-Type -AssemblyName System.Windows.Forms; "
+                "$d = New-Object System.Windows.Forms.FolderBrowserDialog; "
+                "$d.Description = 'Select a folder for Erteash Stem Extractor'; "
+                "if ($d.ShowDialog() -eq 'OK') { Write-Output $d.SelectedPath }"
+            )
+            res = subprocess.run(
+                ["powershell", "-NoProfile", "-STA", "-Command", ps_script],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                return {"path": res.stdout.strip()}
+            return {"path": None}
+    except Exception:
+        return {"path": None}
+    return {"path": None}
+
+
+@app.post("/api/shutdown")
+async def shutdown_server() -> dict[str, str]:
+    """Allow desktop users to cleanly quit the local app from the browser."""
+
+    def _stop() -> None:
+        os.kill(os.getpid(), signal.SIGINT)
+
+    threading.Timer(0.4, _stop).start()
+    return {"status": "shutting_down"}
+

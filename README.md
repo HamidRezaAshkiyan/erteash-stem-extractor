@@ -34,7 +34,33 @@ Studio-grade, offline **vocal & instrumental stem extractor** built for **Erteas
 
 ---
 
-## Installation
+## Easy Desktop Installers (No Terminal Required)
+
+If you want to give this app to someone without terminal knowledge, use the **one-click macOS or Windows installers**:
+
+### macOS (`Erteash-Stem-Extractor-macOS.dmg`)
+1. Open `Erteash-Stem-Extractor-macOS.dmg` and drag **Erteash Stem Extractor** into **Applications**.
+2. Double-click **Erteash Stem Extractor** *(on first launch, right-click → **Open** if macOS Gatekeeper asks)*.
+3. On first launch only, it automatically downloads portable Python 3.12, FFmpeg, and the AI engine (~2–4 minutes) and then opens the Studio Web UI in your browser.
+4. Click **Browse…** to pick a music folder (or drag-and-drop songs), choose quality, and click **Start Batch Extraction**. Click **Quit App** when done.
+
+> **Build the `.dmg` locally on macOS**:
+> ```bash
+> bash installers/macos/build_dmg.sh
+> # Output: dist/Erteash-Stem-Extractor-macOS.dmg
+> ```
+
+### Windows (`Erteash-Stem-Extractor-Windows-Setup.exe`)
+1. Double-click `Erteash-Stem-Extractor-Windows-Setup.exe` and follow the standard Next → Install wizard (adds Start Menu & Desktop shortcuts, no admin privileges required).
+2. Double-click **Erteash Stem Extractor** on the Desktop.
+3. On first launch only, a status window automatically installs portable Python 3.12, FFmpeg, and PyTorch (automatically enabling **NVIDIA CUDA** if an NVIDIA GPU is detected!) and opens the Studio Web UI in your browser.
+
+> **Build BOTH macOS `.dmg` and Windows `Setup.exe` automatically**:
+> Go to **Actions → Build macOS & Windows Installers → Run workflow** on GitHub (or push a tag like `git tag v1.0.0 && git push origin v1.0.0`) to download both installers directly from GitHub Actions / Releases.
+
+---
+
+## Installation (Developer / CLI)
 
 ### macOS / Linux (One-Command Setup)
 

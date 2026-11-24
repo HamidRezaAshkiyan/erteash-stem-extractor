@@ -1,0 +1,63 @@
+name: Build macOS & Windows Installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Pillow for .icns icon generation
+        run: pip install pillow
+      - name: Build macOS .app and .dmg
+        run: |
+          chmod +x installers/macos/build_dmg.sh installers/macos/launcher.sh
+          bash installers/macos/build_dmg.sh
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Erteash-Stem-Extractor-macOS
+          path: dist/Erteash-Stem-Extractor-macOS.dmg
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Windows Setup.exe with Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "installers\windows\Erteash-Stem-Extractor.iss"
+      - name: Upload Windows Setup.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Erteash-Stem-Extractor-Windows
+          path: dist/Erteash-Stem-Extractor-Windows-Setup.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create GitHub Release with Installers
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/Erteash-Stem-Extractor-macOS/Erteash-Stem-Extractor-macOS.dmg
+            artifacts/Erteash-Stem-Extractor-Windows/Erteash-Stem-Extractor-Windows-Setup.exe

@@ -1,0 +1,159 @@
+﻿# Erteash Stem Extractor — Zero-Terminal Windows Bootstrapper & Launcher
+$ErrorActionPreference = "Stop"
+
+$ScriptDir   = Split-Path -Parent $MyInvocation.MyCommand.Path
+$AppSource   = Join-Path $ScriptDir "app"
+if (-not (Test-Path (Join-Path $AppSource "pyproject.toml"))) {
+    $AppSource = Split-Path -Parent (Split-Path -Parent $ScriptDir)
+}
+
+$AppData     = Join-Path $env:LOCALAPPDATA "ErteashStemExtractor"
+$BinDir      = Join-Path $AppData "bin"
+$VenvDir     = Join-Path $AppData ".venv"
+$LogFile     = Join-Path $AppData "launcher.log"
+$Port        = 8765
+$Url         = "http://127.0.0.1:$Port"
+
+New-Item -ItemType Directory -Force -Path $AppData, $BinDir | Out-Null
+$env:PATH = "$BinDir;$env:PATH"
+
+function Test-ServerAlive {
+    try {
+        $null = Invoke-RestMethod -Uri "$Url/api/info" -TimeoutSec 2
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+# 1. If already running, open the Studio Web UI immediately
+if (Test-ServerAlive) {
+    Start-Process $Url
+    exit 0
+}
+
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+
+function Show-StatusWindow {
+    param([string]$Title, [string]$InitialText)
+    $form = New-Object System.Windows.Forms.Form
+    $form.Text = $Title
+    $form.Size = New-Object System.Drawing.Size(460, 150)
+    $form.StartPosition = "CenterScreen"
+    $form.FormBorderStyle = "FixedDialog"
+    $form.MaximizeBox = $false
+    $form.TopMost = $true
+    $form.BackColor = [System.Drawing.Color]::FromArgb(18, 20, 34)
+    $form.ForeColor = [System.Drawing.Color]::White
+
+    $label = New-Object System.Windows.Forms.Label
+    $label.Text = $InitialText
+    $label.AutoSize = $false
+    $label.Size = New-Object System.Drawing.Size(420, 50)
+    $label.Location = New-Object System.Drawing.Point(20, 20)
+    $label.Font = New-Object System.Drawing.Font("Segoe UI", 10)
+    $form.Controls.Add($label)
+
+    $bar = New-Object System.Windows.Forms.ProgressBar
+    $bar.Style = "Marquee"
+    $bar.MarqueeAnimationSpeed = 30
+    $bar.Size = New-Object System.Drawing.Size(405, 20)
+    $bar.Location = New-Object System.Drawing.Point(20, 80)
+    $form.Controls.Add($bar)
+
+    $form.Show()
+    [System.Windows.Forms.Application]::DoEvents()
+    return @{ Form = $form; Label = $label }
+}
+
+$ErteashExe = Join-Path $VenvDir "Scripts\erteash-stems.exe"
+
+# 2. First-time automatic setup (Python 3.12 + FFmpeg + PyTorch CUDA/CPU)
+if (-not (Test-Path $ErteashExe)) {
+    $ui = Show-StatusWindow -Title "Erteash Stem Extractor — First-Time Setup" `
+                            -InitialText "Setting up Erteash Stem Extractor (~2-5 minutes on first run)..."
+    try {
+        Start-Transcript -Path $LogFile -Append | Out-Null
+
+        # Install standalone uv
+        $uvExe = Join-Path $BinDir "uv.exe"
+        if (-not (Test-Path $uvExe)) {
+            $ui.Label.Text = "Downloading portable Python manager (uv)..."
+            [System.Windows.Forms.Application]::DoEvents()
+            $env:UV_INSTALL_DIR = $BinDir
+            Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression
+        }
+
+        # Install portable ffmpeg if not already available
+        if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            $ui.Label.Text = "Downloading portable FFmpeg..."
+            [System.Windows.Forms.Application]::DoEvents()
+            $ffZip = Join-Path $env:TEMP "erteash-ffmpeg.zip"
+            $ffExtract = Join-Path $env:TEMP "erteash-ffmpeg-extract"
+            Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $ffZip
+            if (Test-Path $ffExtract) { Remove-Item -Recurse -Force $ffExtract }
+            Expand-Archive -Path $ffZip -DestinationPath $ffExtract -Force
+            Get-ChildItem -Path $ffExtract -Recurse -Include "ffmpeg.exe","ffprobe.exe" | Copy-Item -Destination $BinDir -Force
+            Remove-Item -Force $ffZip
+            Remove-Item -Recurse -Force $ffExtract
+        }
+
+        # Create Python 3.12 venv via uv
+        $ui.Label.Text = "Provisioning Python 3.12 environment..."
+        [System.Windows.Forms.Application]::DoEvents()
+        & $uvExe venv --python 3.12 $VenvDir
+
+        $venvPython = Join-Path $VenvDir "Scripts\python.exe"
+
+        # Auto-detect NVIDIA GPU for CUDA acceleration
+        $hasNvidia = $null -ne (Get-Command nvidia-smi -ErrorAction SilentlyContinue)
+        if ($hasNvidia) {
+            $ui.Label.Text = "NVIDIA GPU detected! Installing CUDA PyTorch & AI engine..."
+            [System.Windows.Forms.Application]::DoEvents()
+            & $uvExe pip install --python $venvPython --no-cache torch torchaudio --index-url https://download.pytorch.org/whl/cu124
+        } else {
+            $ui.Label.Text = "Installing PyTorch & BS-RoFormer AI engine..."
+            [System.Windows.Forms.Application]::DoEvents()
+        }
+
+        & $uvExe pip install --python $venvPython --no-cache $AppSource
+
+        Stop-Transcript | Out-Null
+    } catch {
+        try { Stop-Transcript | Out-Null } catch {}
+        $ui.Form.Close()
+        [System.Windows.Forms.MessageBox]::Show(
+            "Setup failed: $($_.Exception.Message)`n`nLog saved at:`n$LogFile",
+            "Erteash Stem Extractor — Setup Error",
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Error
+        ) | Out-Null
+        exit 1
+    }
+    $ui.Form.Close()
+}
+
+# 3. Start local Studio Web UI in background (no console window)
+Set-Location $AppData
+Start-Process -FilePath $ErteashExe `
+              -ArgumentList "ui", "--host", "127.0.0.1", "--port", "$Port", "--no-open" `
+              -WorkingDirectory $AppData `
+              -WindowStyle Hidden
+
+# 4. Wait for server readiness and open browser
+for ($i = 0; $i -lt 60; $i++) {
+    if (Test-ServerAlive) {
+        Start-Process $Url
+        exit 0
+    }
+    Start-Sleep -Milliseconds 500
+}
+
+[System.Windows.Forms.MessageBox]::Show(
+    "Erteash Stem Extractor could not start. Check log at:`n$LogFile",
+    "Erteash Stem Extractor",
+    [System.Windows.Forms.MessageBoxButtons]::OK,
+    [System.Windows.Forms.MessageBoxIcon]::Error
+) | Out-Null
+exit 1

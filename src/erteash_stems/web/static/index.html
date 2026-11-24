@@ -120,7 +120,10 @@
         <h1>Erteash Stem Extractor</h1>
         <p>Studio-grade BS-RoFormer vocal &amp; instrumental batch separator for Erteash Studio V2</p>
       </div>
-      <div class="badge" id="deviceBadge">Detecting device...</div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <div class="badge" id="deviceBadge">Detecting device...</div>
+        <button class="secondary" id="quitBtn" title="Stop local background server">Quit App</button>
+      </div>
     </header>
 
     <div class="card">
@@ -134,11 +137,17 @@
       <div class="grid">
         <label class="field">
           Local Folder or File Path (optional — avoids copying large folders)
-          <input type="text" id="localPath" placeholder="/Users/you/Music/album-folder" />
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="localPath" placeholder="/Users/you/Music/album-folder" style="flex:1;" />
+            <button type="button" class="secondary" id="browseLocalBtn">Browse…</button>
+          </div>
         </label>
         <label class="field">
           Output Directory (optional — defaults to ./jobs/&lt;id&gt;/output)
-          <input type="text" id="outputDir" placeholder="/Users/you/erteash-export" />
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="outputDir" placeholder="/Users/you/erteash-export" style="flex:1;" />
+            <button type="button" class="secondary" id="browseOutBtn">Browse…</button>
+          </div>
         </label>
         <label class="field">
           Quality Preset
@@ -205,6 +214,22 @@
     fetch("/api/info").then(r => r.json()).then(info => {
       document.getElementById("deviceBadge").textContent =
         `v${info.version} · Device: ${info.device.toUpperCase()}`;
+    });
+
+    async function pickFolderInto(inputId) {
+      try {
+        const res = await fetch("/api/pick-folder", { method: "POST" });
+        const data = await res.json();
+        if (data.path) document.getElementById(inputId).value = data.path;
+      } catch (_) {}
+    }
+    document.getElementById("browseLocalBtn").addEventListener("click", () => pickFolderInto("localPath"));
+    document.getElementById("browseOutBtn").addEventListener("click", () => pickFolderInto("outputDir"));
+
+    document.getElementById("quitBtn").addEventListener("click", async () => {
+      if (!confirm("Stop Erteash Stem Extractor background server?")) return;
+      try { await fetch("/api/shutdown", { method: "POST" }); } catch (_) {}
+      document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;font-family:sans-serif;color:#eef0f8;"><div><h2>Erteash Stem Extractor stopped.</h2><p style="color:#98a0be;">You can safely close this browser tab.</p></div></div>';
     });
 
     function renderFiles() {
