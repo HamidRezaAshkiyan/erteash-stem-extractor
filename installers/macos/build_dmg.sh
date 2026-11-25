@@ -2,14 +2,27 @@
 set -euo pipefail
 
 # Builds `dist/Erteash Stem Extractor.app` and `dist/Erteash-Stem-Extractor-macOS.dmg`
+# Pass `--offline` to bundle local ffmpeg/ffprobe and cached AI models inside the .app for Full Offline Mode.
+
+OFFLINE_BUNDLE=0
+for arg in "$@"; do
+  if [ "$arg" = "--offline" ]; then
+    OFFLINE_BUNDLE=1
+  fi
+done
+
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
 APP_NAME="Erteash Stem Extractor"
 APP_BUNDLE="$DIST_DIR/${APP_NAME}.app"
 DMG_STAGING="$DIST_DIR/dmg_staging"
-DMG_PATH="$DIST_DIR/Erteash-Stem-Extractor-macOS.dmg"
+if [ "$OFFLINE_BUNDLE" -eq 1 ]; then
+  DMG_PATH="$DIST_DIR/Erteash-Stem-Extractor-macOS-Offline.dmg"
+else
+  DMG_PATH="$DIST_DIR/Erteash-Stem-Extractor-macOS.dmg"
+fi
 
-echo "==> Building macOS App Bundle & DMG..."
+echo "==> Building macOS App Bundle & DMG (offline=${OFFLINE_BUNDLE})..."
 rm -rf "$APP_BUNDLE" "$DMG_STAGING" "$DMG_PATH"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources/app"
 
@@ -17,6 +30,24 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources/app"
 cp "$ROOT_DIR/pyproject.toml" "$ROOT_DIR/README.md" "$APP_BUNDLE/Contents/Resources/app/"
 cp -R "$ROOT_DIR/src" "$APP_BUNDLE/Contents/Resources/app/src"
 find "$APP_BUNDLE/Contents/Resources/app" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+
+# 1b. Optional Full Offline Bundle: embed ffmpeg, ffprobe, and cached AI models
+if [ "$OFFLINE_BUNDLE" -eq 1 ]; then
+  echo "==> Embedding offline assets (ffmpeg/ffprobe + cached AI models)..."
+  mkdir -p "$APP_BUNDLE/Contents/Resources/offline/bin" "$APP_BUNDLE/Contents/Resources/offline/models"
+  for bin_name in ffmpeg ffprobe; do
+    BIN_PATH="$(command -v "$bin_name" || true)"
+    if [ -n "$BIN_PATH" ]; then
+      cp -L "$BIN_PATH" "$APP_BUNDLE/Contents/Resources/offline/bin/$bin_name"
+      chmod +x "$APP_BUNDLE/Contents/Resources/offline/bin/$bin_name"
+    fi
+  done
+  if [ -d "$ROOT_DIR/models" ]; then
+    cp "$ROOT_DIR/models/"*.ckpt "$APP_BUNDLE/Contents/Resources/offline/models/" 2>/dev/null || true
+    cp "$ROOT_DIR/models/"*.onnx "$APP_BUNDLE/Contents/Resources/offline/models/" 2>/dev/null || true
+    cp "$ROOT_DIR/models/"*.yaml "$APP_BUNDLE/Contents/Resources/offline/models/" 2>/dev/null || true
+  fi
+fi
 
 # 2. Install launcher binary
 cp "$ROOT_DIR/installers/macos/launcher.sh" "$APP_BUNDLE/Contents/MacOS/launch"
@@ -40,7 +71,6 @@ iconset = Path(sys.argv[1])
 base = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
 draw = ImageDraw.Draw(base)
 
-# Rounded dark studio tile with waveform bars
 draw.rounded_rectangle([40, 40, 984, 984], radius=220, fill=(18, 20, 34, 255), outline=(124, 109, 240, 255), width=24)
 
 bars = [
@@ -76,9 +106,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key>
   <string>studio.erteash.stem-extractor</string>
   <key>CFBundleVersion</key>
-  <string>1.0.0</string>
+  <string>2.0.0</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.0.0</string>
+  <string>2.0.0</string>
   <key>CFBundleExecutable</key>
   <string>launch</string>
   <key>CFBundleIconFile</key>

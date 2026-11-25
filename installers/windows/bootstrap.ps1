@@ -9,13 +9,38 @@ if (-not (Test-Path (Join-Path $AppSource "pyproject.toml"))) {
 
 $AppData     = Join-Path $env:LOCALAPPDATA "ErteashStemExtractor"
 $BinDir      = Join-Path $AppData "bin"
+$ModelsDir   = Join-Path $AppData "models"
 $VenvDir     = Join-Path $AppData ".venv"
 $LogFile     = Join-Path $AppData "launcher.log"
+$OfflineDir  = Join-Path $ScriptDir "offline"
 $Port        = 8765
 $Url         = "http://127.0.0.1:$Port"
 
-New-Item -ItemType Directory -Force -Path $AppData, $BinDir | Out-Null
+New-Item -ItemType Directory -Force -Path $AppData, $BinDir, $ModelsDir | Out-Null
 $env:PATH = "$BinDir;$env:PATH"
+$env:ERTEASH_MODEL_DIR = $ModelsDir
+
+# Copy bundled offline ffmpeg / AI models if shipped with an Offline Installer
+if (Test-Path (Join-Path $OfflineDir "bin")) {
+    Get-ChildItem -Path (Join-Path $OfflineDir "bin") -File | ForEach-Object {
+        $dst = Join-Path $BinDir $_.Name
+        if (-not (Test-Path $dst)) { Copy-Item $_.FullName -Destination $dst -Force }
+    }
+}
+if (Test-Path (Join-Path $OfflineDir "models")) {
+    Get-ChildItem -Path (Join-Path $OfflineDir "models") -File | ForEach-Object {
+        $dst = Join-Path $ModelsDir $_.Name
+        if (-not (Test-Path $dst)) { Copy-Item $_.FullName -Destination $dst -Force }
+    }
+}
+
+# Prevent duplicate overlapping launches via named Mutex
+$createdNew = $false
+$mutex = New-Object System.Threading.Mutex($true, "Global\ErteashStemExtractorSetup", [ref]$createdNew)
+if (-not $createdNew) {
+    if (Test-ServerAlive) { Start-Process $Url }
+    exit 0
+}
 
 function Test-ServerAlive {
     try {
@@ -117,7 +142,11 @@ if (-not (Test-Path $ErteashExe)) {
             [System.Windows.Forms.Application]::DoEvents()
         }
 
-        & $uvExe pip install --python $venvPython --no-cache $AppSource
+        try {
+            & $uvExe pip install --python $venvPython --no-cache "$AppSource[desktop]"
+        } catch {
+            & $uvExe pip install --python $venvPython --no-cache $AppSource
+        }
 
         Stop-Transcript | Out-Null
     } catch {
@@ -134,8 +163,23 @@ if (-not (Test-Path $ErteashExe)) {
     $ui.Form.Close()
 }
 
-# 3. Start local Studio Web UI in background (no console window)
+# 3. Launch in Native Desktop Window if pywebview is available, else browser
 Set-Location $AppData
+$venvPython = Join-Path $VenvDir "Scripts\python.exe"
+$hasWebview = $false
+try {
+    & $venvPython -c "import webview" 2>$null
+    if ($LASTEXITCODE -eq 0) { $hasWebview = $true }
+} catch {}
+
+if ($hasWebview) {
+    Start-Process -FilePath $ErteashExe `
+                  -ArgumentList "ui", "--host", "127.0.0.1", "--port", "$Port", "--native" `
+                  -WorkingDirectory $AppData `
+                  -WindowStyle Hidden
+    exit 0
+}
+
 Start-Process -FilePath $ErteashExe `
               -ArgumentList "ui", "--host", "127.0.0.1", "--port", "$Port", "--no-open" `
               -WorkingDirectory $AppData `
