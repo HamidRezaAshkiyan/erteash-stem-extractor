@@ -26,6 +26,8 @@ class TrackMetadata:
     bpm: int = 100
     musical_key: str = "Am"
     cover_bytes: Optional[bytes] = None
+    bpm_from_tag: bool = False
+    key_from_tag: bool = False
 
 
 _YEAR_RE = re.compile(r"\b(13\d{2}|14\d{2}|19\d{2}|20\d{2})\b")
@@ -124,6 +126,8 @@ def extract_metadata(audio_path: Path) -> TrackMetadata:
     bpm = 100
     musical_key = "Am"
     cover_bytes: Optional[bytes] = None
+    bpm_from_tag = False
+    key_from_tag = False
 
     try:
         easy = MutagenFile(str(audio_path), easy=True)
@@ -151,6 +155,7 @@ def extract_metadata(audio_path: Path) -> TrackMetadata:
                     parsed_bpm = int(round(float(bpm_str)))
                     if 40 <= parsed_bpm <= 240:
                         bpm = parsed_bpm
+                        bpm_from_tag = True
                 except ValueError:
                     pass
 
@@ -162,6 +167,7 @@ def extract_metadata(audio_path: Path) -> TrackMetadata:
                 tkey = _first_tag(raw_tags, ("TKEY", "initialkey", "KEY"))
                 if tkey and len(tkey) <= 6:
                     musical_key = tkey
+                    key_from_tag = True
     except Exception:
         # Keep safe fallbacks on unreadable tags
         pass
@@ -175,6 +181,8 @@ def extract_metadata(audio_path: Path) -> TrackMetadata:
         bpm=bpm,
         musical_key=musical_key,
         cover_bytes=cover_bytes,
+        bpm_from_tag=bpm_from_tag,
+        key_from_tag=key_from_tag,
     )
 
 

@@ -8,8 +8,98 @@ from typing import Optional
 
 import numpy as np
 import soundfile as sf
+from scipy.signal import butter, sosfilt
 
 from erteash_stems.config import OutputFormat
+
+
+def measure_lufs(audio: np.ndarray, sample_rate: int = 44100) -> float:
+    """
+    Estimate integrated loudness in LUFS using a K-weighted (high-pass ~60 Hz)
+    gated RMS approximation compatible with ITU-R BS.1770.
+    Returns -70.0 for near-silent signals.
+    """
+    stereo = ensure_stereo(audio)
+    if stereo.shape[0] < 64:
+        return -70.0
+
+    # High-pass weighting to approximate BS.1770 RLB stage
+    nyq = sample_rate * 0.5
+    cutoff = min(max(38.0 / nyq, 1e-4), 0.49)
+    sos = butter(2, cutoff, btype="highpass", output="sos")
+    filtered = sosfilt(sos, stereo, axis=0)
+
+    # 400 ms block gating (-70 LUFS absolute gate)
+    block_len = max(1, int(round(0.4 * sample_rate)))
+    hop = max(1, block_len // 4)
+    n = filtered.shape[0]
+    if n < block_len:
+        mean_sq = float(np.mean(filtered * filtered))
+        if mean_sq <= 1e-12:
+            return -70.0
+        return float(-0.691 + 10.0 * np.log10(mean_sq))
+
+    block_powers: list[float] = []
+    for start in range(0, n - block_len + 1, hop):
+        seg = filtered[start : start + block_len]
+        # Sum of channel mean squares (L + R)
+        p = float(np.mean(seg[:, 0] ** 2) + np.mean(seg[:, 1] ** 2))
+        if p > 1e-12:
+            lufs_block = -0.691 + 10.0 * np.log10(p)
+            if lufs_block > -70.0:
+                block_powers.append(p)
+
+    if not block_powers:
+        return -70.0
+
+    arr = np.array(block_powers, dtype=np.float64)
+    avg_p = float(np.mean(arr))
+    rel_gate = (-0.691 + 10.0 * np.log10(avg_p)) - 10.0
+    gated = arr[(-0.691 + 10.0 * np.log10(arr)) >= rel_gate]
+    final_p = float(np.mean(gated)) if gated.size > 0 else avg_p
+    return float(-0.691 + 10.0 * np.log10(max(final_p, 1e-12)))
+
+
+def normalize_loudness(
+    audio: np.ndarray,
+    sample_rate: int = 44100,
+    target_lufs: float = -14.0,
+    peak_ceiling_db: float = -1.0,
+) -> np.ndarray:
+    """
+    Normalize audio toward `target_lufs` (e.g. -14.0 LUFS for streaming/demo parity)
+    while strictly enforcing `peak_ceiling_db` to prevent clipping.
+    """
+    stereo = ensure_stereo(audio)
+    current_lufs = measure_lufs(stereo, sample_rate=sample_rate)
+    if current_lufs <= -65.0:
+        return apply_peak_safety(stereo, ceiling_db=peak_ceiling_db)
+
+    gain_db = max(-18.0, min(18.0, target_lufs - current_lufs))
+    gain_linear = float(10.0 ** (gain_db / 20.0))
+    scaled = (stereo * gain_linear).astype(np.float32)
+    return apply_peak_safety(scaled, ceiling_db=peak_ceiling_db)
+
+
+def trim_silence(
+    audio: np.ndarray,
+    sample_rate: int = 44100,
+    threshold_db: float = -50.0,
+    pad_sec: float = 0.05,
+) -> np.ndarray:
+    """Trim leading and trailing silence below `threshold_db` while keeping `pad_sec` safety pad."""
+    stereo = ensure_stereo(audio)
+    if stereo.shape[0] == 0:
+        return stereo
+    thresh_linear = 10.0 ** (threshold_db / 20.0)
+    envelope = np.max(np.abs(stereo), axis=1)
+    active = np.flatnonzero(envelope >= thresh_linear)
+    if active.size == 0:
+        return stereo
+    pad = int(round(pad_sec * sample_rate))
+    start = max(0, int(active[0]) - pad)
+    end = min(stereo.shape[0], int(active[-1]) + 1 + pad)
+    return stereo[start:end].copy()
 
 
 def apply_peak_safety(
@@ -209,8 +299,9 @@ def export_demo_clip(
     fade_in_sec: float = 1.5,
     fade_out_sec: float = 2.0,
     peak_ceiling_db: float = -1.0,
+    target_lufs: Optional[float] = None,
 ) -> Path:
-    """Slice and export a frame-aligned demo preview clip."""
+    """Slice, optionally loudness-normalize, and export a frame-aligned demo preview clip."""
     clip = slice_with_fades(
         audio=audio,
         sample_rate=sample_rate,
@@ -219,6 +310,13 @@ def export_demo_clip(
         fade_in_sec=fade_in_sec,
         fade_out_sec=fade_out_sec,
     )
+    if target_lufs is not None:
+        clip = normalize_loudness(
+            clip,
+            sample_rate=sample_rate,
+            target_lufs=target_lufs,
+            peak_ceiling_db=peak_ceiling_db,
+        )
     return export_audio_file(
         audio=clip,
         sample_rate=sample_rate,

@@ -8,11 +8,17 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
+from erteash_stems.audio_analysis import (
+    estimate_bpm,
+    estimate_musical_key,
+    inspect_source_quality,
+)
 from erteash_stems.audio_io import (
     export_audio_file,
     export_demo_clip,
     find_best_demo_window,
     load_audio_float32,
+    trim_silence,
 )
 from erteash_stems.config import SUPPORTED_AUDIO_EXTENSIONS, ExtractOptions
 from erteash_stems.manifest import ManifestTrackEntry, write_erteash_manifests
@@ -40,6 +46,12 @@ class TrackResult:
     demo_vocal_path: Optional[str] = None
     cover_path: Optional[str] = None
     demo_start_sec: Optional[float] = None
+    bpm: Optional[int] = None
+    musical_key: Optional[str] = None
+    source_codec: Optional[str] = None
+    source_bitrate_kbps: Optional[int] = None
+    source_sample_rate: Optional[int] = None
+    quality_warnings: list[str] = field(default_factory=list)
     error: Optional[str] = None
 
 
@@ -211,12 +223,24 @@ def run_batch_extraction(
                 continue
 
             try:
-                notify("Loading master audio...")
+                notify("Inspecting source quality & loading master audio...")
+                src_quality = inspect_source_quality(audio_path)
+                for warn in src_quality.warnings:
+                    notify(f"Quality warning: {warn}")
+
                 full_audio, sr = load_audio_float32(
                     audio_path, target_sr=options.sample_rate
                 )
                 duration_sec = meta.duration_sec or int(round(full_audio.shape[0] / float(sr)))
                 meta.duration_sec = duration_sec
+
+                # Auto-detect BPM and Musical Key when ID3/file tags are absent
+                if options.auto_detect_bpm_key and (not meta.bpm_from_tag or not meta.key_from_tag):
+                    notify("Analyzing BPM & musical key...")
+                    if not meta.bpm_from_tag:
+                        meta.bpm = estimate_bpm(full_audio, sr)
+                    if not meta.key_from_tag:
+                        meta.musical_key = estimate_musical_key(full_audio, sr)
 
                 # Extract cover art if embedded
                 saved_cover: Optional[Path] = None
@@ -227,20 +251,28 @@ def run_batch_extraction(
                 # Run vocal/instrumental separation
                 stems = engine.separate(audio_path, on_status=notify)
 
+                full_export = full_audio
+                inst_export = stems.instrumental
+                vocal_export = stems.vocals
+                if options.trim_silence:
+                    full_export = trim_silence(full_export, sr)
+                    inst_export = trim_silence(inst_export, stems.sample_rate)
+                    vocal_export = trim_silence(vocal_export, stems.sample_rate)
+
                 # Export studio-quality stems
                 notify(f"Exporting {ext.upper()} stems (full / inst / vocal)...")
                 export_audio_file(
-                    full_audio, sr, full_path, options.output_format, options.peak_ceiling_db
+                    full_export, sr, full_path, options.output_format, options.peak_ceiling_db
                 )
                 export_audio_file(
-                    stems.instrumental,
+                    inst_export,
                     stems.sample_rate,
                     inst_path,
                     options.output_format,
                     options.peak_ceiling_db,
                 )
                 export_audio_file(
-                    stems.vocals,
+                    vocal_export,
                     stems.sample_rate,
                     vocal_path,
                     options.output_format,
@@ -274,6 +306,7 @@ def run_batch_extraction(
                         options.demo_fade_in_sec,
                         options.demo_fade_out_sec,
                         options.peak_ceiling_db,
+                        target_lufs=options.normalize_demo_lufs,
                     )
                     export_demo_clip(
                         stems.instrumental,
@@ -285,6 +318,7 @@ def run_batch_extraction(
                         options.demo_fade_in_sec,
                         options.demo_fade_out_sec,
                         options.peak_ceiling_db,
+                        target_lufs=options.normalize_demo_lufs,
                     )
                     export_demo_clip(
                         stems.vocals,
@@ -296,6 +330,7 @@ def run_batch_extraction(
                         options.demo_fade_in_sec,
                         options.demo_fade_out_sec,
                         options.peak_ceiling_db,
+                        target_lufs=options.normalize_demo_lufs,
                     )
 
                 elapsed = round(time.perf_counter() - track_t0, 2)
@@ -318,6 +353,12 @@ def run_batch_extraction(
                         demo_vocal_path=str(demo_vocal_path) if options.generate_demos else None,
                         cover_path=str(saved_cover) if saved_cover else None,
                         demo_start_sec=round(demo_start, 2) if demo_start is not None else None,
+                        bpm=meta.bpm,
+                        musical_key=meta.musical_key,
+                        source_codec=src_quality.codec,
+                        source_bitrate_kbps=src_quality.bitrate_kbps,
+                        source_sample_rate=src_quality.sample_rate,
+                        quality_warnings=list(src_quality.warnings),
                     )
                 )
                 manifest_entries.append(
