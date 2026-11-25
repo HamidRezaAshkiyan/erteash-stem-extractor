@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -52,6 +53,7 @@ class TrackResult:
     source_bitrate_kbps: Optional[int] = None
     source_sample_rate: Optional[int] = None
     quality_warnings: list[str] = field(default_factory=list)
+    extra_stem_paths: dict[str, str] = field(default_factory=dict)
     error: Optional[str] = None
 
 
@@ -64,6 +66,8 @@ class BatchReport:
     output_format: str
     device: str
     total_files: int
+    mode: str = "vocal_inst"
+    cancelled: bool = False
     succeeded: int = 0
     skipped: int = 0
     failed: int = 0
@@ -118,12 +122,14 @@ def run_batch_extraction(
     *,
     engine: Optional[StemSeparatorEngine] = None,
     on_progress: Optional[ProgressCallback] = None,
+    cancel_event: Optional[threading.Event] = None,
 ) -> BatchReport:
     """
-    Run vocal/instrumental extraction across all discovered tracks.
+    Run vocal/instrumental (or karaoke / 4-stem) extraction across all discovered tracks.
 
     - Reuses one loaded model instance across tracks for speed & memory safety.
     - Supports `--skip-existing` so interrupted batches resume cleanly.
+    - Supports cooperative cancellation via `cancel_event`.
     - Isolates per-track errors so one bad file never aborts a batch.
     - Writes `bulk-manifest.csv`, `bulk-manifest.json`, and `batch-report.json`.
     """
@@ -135,10 +141,14 @@ def run_batch_extraction(
     if engine is None:
         engine = StemSeparatorEngine(
             quality=options.quality,
+            mode=options.mode,
+            dereverb_vocals=options.dereverb_vocals,
             custom_model=options.custom_model,
             model_dir=options.model_dir,
             device=options.device,
             sample_rate=options.sample_rate,
+            offline_mode=options.offline_mode,
+            proxy_url=options.proxy_url,
         )
 
     ext = options.output_format.value
@@ -148,12 +158,19 @@ def run_batch_extraction(
         output_format=ext,
         device=engine.resolved_device,
         total_files=len(files),
+        mode=options.mode.value,
     )
     manifest_entries: list[ManifestTrackEntry] = []
     used_slugs: set[str] = set()
 
     try:
         for idx, audio_path in enumerate(files, start=1):
+            if cancel_event is not None and cancel_event.is_set():
+                report.cancelled = True
+                if on_progress:
+                    on_progress(idx, len(files), audio_path.name, "Cancelled by user.")
+                break
+
             track_t0 = time.perf_counter()
             meta = extract_metadata(audio_path)
 
@@ -279,6 +296,23 @@ def run_batch_extraction(
                     options.peak_ceiling_db,
                 )
 
+                extra_stem_paths: dict[str, str] = {}
+                for stem_name, stem_arr in getattr(stems, "extra_stems", {}).items():
+                    s_export = (
+                        trim_silence(stem_arr, stems.sample_rate)
+                        if options.trim_silence
+                        else stem_arr
+                    )
+                    s_path = options.output_dir / f"{slug}-{stem_name}.{ext}"
+                    export_audio_file(
+                        s_export,
+                        stems.sample_rate,
+                        s_path,
+                        options.output_format,
+                        options.peak_ceiling_db,
+                    )
+                    extra_stem_paths[stem_name] = str(s_path)
+
                 # Export frame-aligned 30s chorus demo clips
                 demo_start: Optional[float] = None
                 if options.generate_demos:
@@ -359,6 +393,7 @@ def run_batch_extraction(
                         source_bitrate_kbps=src_quality.bitrate_kbps,
                         source_sample_rate=src_quality.sample_rate,
                         quality_warnings=list(src_quality.warnings),
+                        extra_stem_paths=extra_stem_paths,
                     )
                 )
                 manifest_entries.append(
