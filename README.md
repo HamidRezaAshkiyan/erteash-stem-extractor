@@ -1,27 +1,33 @@
-# Erteash Stem Extractor
+# Erteash Stem Extractor v2.0
 
-Studio-grade, offline **vocal & instrumental stem extractor** built for **Erteash Studio V2**. Designed to run locally on your own machines (Apple Silicon M1/M2/M3/M4 via MPS, NVIDIA CUDA GPUs, or CPU) and batch-produce ready-to-upload stems, chorus demo clips, cover art, and Erteash Studio V2 bulk import manifests.
+Studio-grade, offline **vocal, instrumental, karaoke & 4-stem extractor** built for **Erteash Studio V2**. Designed for both **non-technical desktop users** (Persian RTL + English UI, native desktop window, one-click macOS/Windows & Full Offline installers) and **studio power users** (batch CLI, Watch Folder, inline metadata/cover editor, waveform 30s demo picker).
 
 ---
 
-## Features
+## Features (V2)
 
-- **SOTA Studio Separation Quality**:
-  - `high` *(default)*: **BS-RoFormer 1297** (`model_bs_roformer_ep_317_sdr_12.9755.ckpt`, ~12.98 dB SDR) — clean, artifact-free vocals and instrumentals.
-  - `ultra`: **2-Model RoFormer Ensemble** (`BS-RoFormer 1297` + `Mel-Band RoFormer Kim FT`) blended in float32 for maximum offline quality (~2× slower; ideal for overnight runs).
-  - `fast`: **MDX-NET Inst HQ 3** (ONNX) — rapid previews and drafts.
-- **24-Bit Studio Audio Export**:
-  - Outputs 44.1 kHz / 24-bit PCM WAV (`-full.wav`, `-inst.wav`, `-vocal.wav`) with `-1.0 dBFS` peak safety ceiling to prevent clipping.
-  - Also supports `--format flac` (24-bit lossless, ~50% smaller) and `--format mp3` (320 kbps CBR).
-- **Smart 30s Chorus Demo Clips**:
-  - Automatically scans track energy to pick the loudest 30-second chorus section and exports frame-aligned `-demo-full`, `-demo-inst`, and `-demo-vocal` clips with smooth fade-in/fade-out.
-- **Metadata & Cover Art Extraction**:
-  - Reads ID3/MP4/FLAC tags (`title`, `artist` → `singer`, `album`, `year`, `bpm`, `durationSec`) with `Artist - Title` filename fallback.
-  - Extracts embedded artwork to `<slug>-cover.jpg` (normalized RGB JPEG).
-- **Direct Erteash Studio V2 Integration**:
-  - Generates `bulk-manifest.csv` (UTF-8 BOM for Persian Excel) and `bulk-manifest.json` matching `erteash-studio-v2/src/lib/bulk-import.ts` and `npm run import:bulk`.
-- **Scriptable Batch CLI + Local Web UI**:
-  - Resume interrupted batches automatically (`--skip-existing`), isolate per-track errors, emit machine-readable `--json` reports, and inspect stems with a synchronized **Full / Instrumental / Vocal A/B player** in the local Web UI.
+- **Extra Studio Separation Modes**:
+  - **Vocals & Instrumental** *(default)*:
+    - **Standard Studio** (`BS-RoFormer 1297`, ~12.98 dB SDR)
+    - **Maximum Quality** (`2-Model Ensemble: BS-RoFormer 1297 + Mel-Band RoFormer Kim FT`)
+    - **Fast Preview** (`UVR-MDX-NET Inst HQ 3` ONNX)
+  - **Karaoke Mode** (`Mel-Band RoFormer Karaoke`, removes lead vocals while keeping backing vocals/harmonies).
+  - **4-Stem Mode** (`Demucs v4 Fine-Tuned / htdemucs_ft.yaml`, exports Vocals, Drums, Bass, Other + combined Instrumental).
+  - **Optional Vocal De-Reverb** (`Mel-Band RoFormer De-Reverb`, 19.17 dB SDR dry vocal cleanup).
+- **Non-Technical Desktop UX**:
+  - **Persian (FA / RTL) & English (EN / LTR)** toggle, Simple Mode by default with collapsible Advanced Settings, and **Pro Model Names** always visible on hover/hints.
+  - **Native Desktop Window** (`pywebview`, `--native`) with clean shutdown on close + browser fallback.
+  - Visible **Desktop/Erteash-Exports** default output folder, **Open Output Folder** button, **Download All (.zip)**, **Cancel Batch**, **Recent Batches** history, and **Copy Diagnostics**.
+  - **Full Offline Mode** (`--offline` / `ERTEASH_OFFLINE=1`, `erteash-stems prefetch`, `build_dmg.sh --offline`) + optional **Proxy URL** for restricted networks.
+- **Studio Audio Guardrails & Analysis**:
+  - **Auto BPM & Musical Key Detection** (pure NumPy/SciPy DSP) whenever ID3 tags are missing.
+  - **Source Quality Guardrails**: flags low-bitrate (<192 kbps) or low-sample-rate (<44.1 kHz) source files.
+  - **-14 LUFS Loudness Normalization** for demo clips + `-1.0 dBFS` peak safety ceiling + optional silence trimming.
+- **Inline Metadata, Pricing, Cover Editor & Waveform 30s Demo Re-cutter**:
+  - Edit Title, Singer, Album, Category, Emotion, Producer, BPM, Musical Key, Stem/Bundle Prices, and upload/replace Cover Art right in the UI to regenerate `bulk-manifest.csv` & `bulk-manifest.json`.
+  - Drag the **30-second window** on the track waveform and click **Re-cut 30s Demo** to regenerate demo clips in <1 second without re-running AI separation.
+- **Watch Folder ("Drop & Forget") Mode**:
+  - Point `Inbox` → `Outbox` in the Web UI or via `erteash-stems watch ./inbox -o ./outbox` to automatically extract newly dropped songs.
 
 ---
 
