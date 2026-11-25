@@ -387,6 +387,84 @@ def doctor() -> None:
 
 
 @app.command()
+def watch(
+    inbox_dir: Annotated[
+        Path,
+        typer.Argument(help="Inbox folder to watch for newly dropped audio files."),
+    ],
+    output_dir: Annotated[
+        Path,
+        typer.Option(
+            "-o",
+            "--output-dir",
+            help="Outbox folder where extracted stems and manifests are saved.",
+        ),
+    ] = Path("./output"),
+    quality: Annotated[
+        QualityPreset,
+        typer.Option("-q", "--quality", case_sensitive=False, help="Quality preset."),
+    ] = QualityPreset.HIGH,
+    mode: Annotated[
+        SeparationMode,
+        typer.Option("-m", "--mode", case_sensitive=False, help="Separation mode."),
+    ] = SeparationMode.VOCAL_INST,
+    dereverb: Annotated[
+        bool,
+        typer.Option("--dereverb/--no-dereverb", help="Apply vocal de-reverb pass."),
+    ] = False,
+    fmt: Annotated[
+        OutputFormat,
+        typer.Option("-f", "--format", case_sensitive=False, help="Output audio format."),
+    ] = OutputFormat.WAV,
+    interval: Annotated[
+        float,
+        typer.Option("--interval", help="Polling interval in seconds."),
+    ] = 3.0,
+    recursive: Annotated[
+        bool,
+        typer.Option("-r", "--recursive", help="Watch subfolders recursively."),
+    ] = False,
+    offline: Annotated[
+        bool,
+        typer.Option("--offline", help="Strict offline mode (cached models only)."),
+    ] = False,
+) -> None:
+    """Watch an Inbox folder and automatically extract stems whenever new songs arrive."""
+    import time as _time
+
+    from erteash_stems.watcher import WatchFolderService
+
+    opts = ExtractOptions(
+        output_dir=output_dir,
+        quality=quality,
+        mode=mode,
+        dereverb_vocals=dereverb,
+        output_format=fmt,
+        recursive=recursive,
+        offline_mode=offline or env_offline_mode(),
+        model_dir=default_model_cache_dir(),
+    )
+
+    service = WatchFolderService(
+        inbox_dir=inbox_dir,
+        options=opts,
+        poll_interval_sec=interval,
+        on_event=lambda line: console.print(line),
+    )
+    console.print(
+        f"[bold cyan]Erteash Watch Folder v{__version__}[/bold cyan]  "
+        f"[green]{inbox_dir}[/green] -> [yellow]{output_dir}[/yellow]  (Press Ctrl+C to stop)"
+    )
+    service.start()
+    try:
+        while service.is_running:
+            _time.sleep(0.5)
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Stopping watch folder...[/yellow]")
+        service.stop()
+
+
+@app.command()
 def ui(
     host: Annotated[str, typer.Option("--host", help="Bind host address.")] = "127.0.0.1",
     port: Annotated[int, typer.Option("--port", help="Bind port.")] = 8765,
