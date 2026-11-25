@@ -125,6 +125,9 @@ class ExtractOptions:
     device: DeviceChoice = DeviceChoice.AUTO
     model_dir: Path = field(default_factory=default_model_cache_dir)
     peak_ceiling_db: float = -1.0  # Peak safety ceiling (prevents clipping)
+    normalize_demo_lufs: Optional[float] = -14.0  # Target LUFS for demo clips (None to disable)
+    trim_silence: bool = False  # Trim leading/trailing silence on exported stems
+    auto_detect_bpm_key: bool = True  # Auto-estimate BPM & Musical Key when tags are missing
     ascii_slugs: bool = False
     default_price_stem: int = 99000
     default_price_bundle: int = 239000
