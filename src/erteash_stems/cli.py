@@ -465,21 +465,81 @@ def watch(
 
 
 @app.command()
+def prefetch(
+    quality: Annotated[
+        QualityPreset,
+        typer.Option("-q", "--quality", case_sensitive=False, help="Quality preset to pre-download."),
+    ] = QualityPreset.HIGH,
+    mode: Annotated[
+        SeparationMode,
+        typer.Option("-m", "--mode", case_sensitive=False, help="Separation mode to pre-download."),
+    ] = SeparationMode.VOCAL_INST,
+    dereverb: Annotated[
+        bool,
+        typer.Option("--dereverb/--no-dereverb", help="Also pre-download Vocal De-Reverb model."),
+    ] = False,
+    model_dir: Annotated[
+        Optional[Path],
+        typer.Option("--model-dir", help="Destination cache directory for downloaded models."),
+    ] = None,
+    proxy: Annotated[
+        Optional[str],
+        typer.Option("--proxy", help="Optional HTTP/HTTPS proxy URL."),
+    ] = None,
+) -> None:
+    """Pre-download and cache AI models locally for 100% offline usage."""
+    import tempfile
+
+    from erteash_stems.separator import StemSeparatorEngine
+
+    target_dir = model_dir or default_model_cache_dir()
+    eng = StemSeparatorEngine(
+        quality=quality,
+        mode=mode,
+        dereverb_vocals=dereverb,
+        model_dir=target_dir,
+        offline_mode=False,
+        proxy_url=proxy,
+    )
+    console.print(f"[bold cyan]Prefetching AI models into {target_dir}...[/bold cyan]")
+    with tempfile.TemporaryDirectory(prefix="erteash_prefetch_") as tmpdir:
+        for model_name in eng.all_required_models:
+            if eng.is_model_cached(model_name):
+                console.print(f"  [green]✓ Already cached:[/green] {model_name}")
+            else:
+                console.print(f"  [yellow]↓ Downloading:[/yellow] {model_name} ...")
+                eng._get_separator(model_name, Path(tmpdir))
+                console.print(f"  [green]✓ Downloaded:[/green] {model_name}")
+    eng.close()
+    console.print("[bold green]All requested models are ready for offline mode![/bold green]")
+
+
+@app.command()
 def ui(
     host: Annotated[str, typer.Option("--host", help="Bind host address.")] = "127.0.0.1",
     port: Annotated[int, typer.Option("--port", help="Bind port.")] = 8765,
+    native: Annotated[
+        bool,
+        typer.Option(
+            "--native/--browser",
+            help="Open inside a native desktop window (pywebview) instead of a browser tab.",
+        ),
+    ] = False,
     no_open: Annotated[
         bool, typer.Option("--no-open", help="Do not automatically open the browser.")
     ] = False,
 ) -> None:
-    """Launch the local Studio Web UI (drag-and-drop batch queue + 3-stem A/B player)."""
-    import uvicorn
+    """Launch the local Studio UI (native window or browser tab)."""
+    from erteash_stems.desktop import launch_desktop_app
 
     url = f"http://{host}:{port}"
-    console.print(f"[bold cyan]Starting Erteash Stem Extractor Web UI at {url}[/bold cyan]")
-    if not no_open:
-        webbrowser.open(url)
-    uvicorn.run("erteash_stems.web.server:app", host=host, port=port, reload=False)
+    console.print(f"[bold cyan]Starting Erteash Stem Extractor Studio UI at {url}[/bold cyan]")
+    launch_desktop_app(
+        host=host,
+        port=port,
+        native=native,
+        open_browser_fallback=not no_open,
+    )
 
 
 if __name__ == "__main__":
