@@ -17,13 +17,17 @@ from rich.table import Table
 
 from erteash_stems import __version__
 from erteash_stems.config import (
+    DEREVERB_MODEL_FILENAME,
+    MODE_SPECS,
     PRESET_SPECS,
     DeviceChoice,
     ExtractOptions,
     OutputFormat,
     QualityPreset,
+    SeparationMode,
     default_model_cache_dir,
     detect_best_device,
+    env_offline_mode,
 )
 from erteash_stems.pipeline import run_batch_extraction
 
@@ -62,6 +66,22 @@ def extract(
             help="Separation preset: high (BS-RoFormer 1297), ultra (2-model ensemble), fast (MDX-NET).",
         ),
     ] = QualityPreset.HIGH,
+    mode: Annotated[
+        SeparationMode,
+        typer.Option(
+            "-m",
+            "--mode",
+            case_sensitive=False,
+            help="Separation mode: vocal_inst (2-stem), karaoke (keep backing vocals), four_stem (Demucs v4).",
+        ),
+    ] = SeparationMode.VOCAL_INST,
+    dereverb: Annotated[
+        bool,
+        typer.Option(
+            "--dereverb/--no-dereverb",
+            help="Apply optional Mel-Band RoFormer vocal de-reverb cleanup pass.",
+        ),
+    ] = False,
     model: Annotated[
         Optional[str],
         typer.Option(
@@ -152,6 +172,34 @@ def extract(
             help="Directory for caching downloaded separation model weights.",
         ),
     ] = None,
+    normalize_demos: Annotated[
+        bool,
+        typer.Option(
+            "--normalize-demos/--no-normalize-demos",
+            help="Normalize 30s demo clips to -14 LUFS for consistent playback volume.",
+        ),
+    ] = True,
+    trim_silence: Annotated[
+        bool,
+        typer.Option(
+            "--trim-silence/--no-trim-silence",
+            help="Trim leading and trailing silence from exported stems.",
+        ),
+    ] = False,
+    offline: Annotated[
+        bool,
+        typer.Option(
+            "--offline",
+            help="Strict offline mode: use only locally cached models and never access the network.",
+        ),
+    ] = False,
+    proxy: Annotated[
+        Optional[str],
+        typer.Option(
+            "--proxy",
+            help="Optional HTTP/HTTPS proxy URL for downloading AI models (e.g. http://127.0.0.1:7890).",
+        ),
+    ] = None,
     json_output: Annotated[
         bool,
         typer.Option(
@@ -164,6 +212,8 @@ def extract(
     opts = ExtractOptions(
         output_dir=output_dir,
         quality=quality,
+        mode=mode,
+        dereverb_vocals=dereverb,
         custom_model=model,
         output_format=fmt,
         generate_demos=demos,
@@ -178,6 +228,10 @@ def extract(
         ascii_slugs=ascii_slugs,
         device=device,
         model_dir=model_dir or default_model_cache_dir(),
+        normalize_demo_lufs=-14.0 if normalize_demos else None,
+        trim_silence=trim_silence,
+        offline_mode=offline or env_offline_mode(),
+        proxy_url=proxy,
     )
 
     if not json_output:
@@ -250,11 +304,29 @@ def models(
         cached_all = all((cache / m).exists() for m in spec.models)
         status = "[green]Yes[/green]" if cached_all else "[dim]Auto-download on first run[/dim]"
         table.add_row(
-            spec.preset.value,
+            f"{spec.preset.value} ({spec.friendly_label})",
             "\n".join(spec.models),
             f"~{spec.approx_download_mb} MB",
             status,
         )
+    for mspec in MODE_SPECS.values():
+        if not mspec.models:
+            continue
+        cached_all = all((cache / m).exists() for m in mspec.models)
+        status = "[green]Yes[/green]" if cached_all else "[dim]Auto-download on first run[/dim]"
+        table.add_row(
+            f"mode:{mspec.mode.value} ({mspec.friendly_label})",
+            "\n".join(mspec.models),
+            f"~{mspec.approx_download_mb} MB",
+            status,
+        )
+    derev_cached = (cache / DEREVERB_MODEL_FILENAME).exists()
+    table.add_row(
+        "dereverb (Vocal De-Reverb)",
+        DEREVERB_MODEL_FILENAME,
+        "~910 MB",
+        "[green]Yes[/green]" if derev_cached else "[dim]Auto-download on first run[/dim]",
+    )
     console.print(table)
 
 
