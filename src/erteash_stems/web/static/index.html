@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Erteash Stem Extractor — Studio UI</title>
+  <title>Erteash Stem Extractor — Studio V2</title>
   <style>
     :root {
       --bg: #0c0d14;
@@ -21,52 +21,86 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Vazirmatn", "Inter", "Segoe UI", Tahoma, sans-serif;
       background: radial-gradient(circle at top right, #1b1830 0%, var(--bg) 55%);
       color: var(--text);
       min-height: 100vh;
     }
-    .container { max-width: 1040px; margin: 0 auto; padding: 28px 20px 60px; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 24px 20px 72px; }
     header {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 24px; gap: 16px; flex-wrap: wrap;
+      margin-bottom: 18px; gap: 14px; flex-wrap: wrap;
     }
-    .brand h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.02em; }
-    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .brand h1 { margin: 0; font-size: 1.48rem; letter-spacing: -0.02em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.88rem; }
+    .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .badge {
-      padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
       background: var(--panel-2); border: 1px solid var(--border); color: var(--green);
     }
+    .badge.warn { color: var(--yellow); border-color: rgba(244, 201, 93, 0.4); }
+    .badge.info { color: #b4b9ff; border-color: rgba(124, 109, 240, 0.45); }
+    .tabs {
+      display: flex; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--border);
+      padding-bottom: 10px; flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      padding: 8px 16px; border-radius: 10px; cursor: pointer; font-size: 0.9rem; font-weight: 600;
+      transition: 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--panel); }
+    .tab-btn.active { background: var(--panel-2); color: var(--text); border-color: var(--accent-2); }
     .card {
       background: var(--panel); border: 1px solid var(--border);
-      border-radius: 14px; padding: 20px; margin-bottom: 20px;
+      border-radius: 14px; padding: 20px; margin-bottom: 18px;
     }
     .dropzone {
-      border: 2px dashed var(--border); border-radius: 12px; padding: 34px 20px;
+      border: 2px dashed var(--border); border-radius: 12px; padding: 30px 20px;
       text-align: center; cursor: pointer; transition: 0.15s ease;
       background: rgba(124, 109, 240, 0.04);
     }
-    .dropzone.dragover { border-color: var(--accent-2); background: rgba(124, 109, 240, 0.12); }
+    .dropzone.dragover { border-color: var(--accent-2); background: rgba(124, 109, 240, 0.14); }
     .dropzone strong { display: block; font-size: 1.05rem; margin-bottom: 6px; }
     .dropzone span { color: var(--muted); font-size: 0.85rem; }
-    .file-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .file-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .pill {
       background: var(--panel-2); border: 1px solid var(--border);
-      border-radius: 8px; padding: 5px 10px; font-size: 0.8rem; color: var(--text);
+      border-radius: 8px; padding: 4px 10px; font-size: 0.79rem; color: var(--text);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .pill.warn-pill {
+      background: rgba(244, 201, 93, 0.12); border-color: rgba(244, 201, 93, 0.45); color: var(--yellow);
+    }
+    .pill.meta-pill {
+      background: rgba(124, 109, 240, 0.12); border-color: rgba(124, 109, 240, 0.35); color: #cbd0ff;
     }
     .grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px; margin-top: 18px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px; margin-top: 16px;
     }
     label.field { display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; color: var(--muted); }
-    input[type="text"], select {
-      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
-      border-radius: 8px; padding: 9px 11px; font-size: 0.9rem; outline: none;
+    .pro-hint {
+      font-size: 0.74rem; color: #8c95ba; margin-top: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    input[type="text"]:focus, select:focus { border-color: var(--accent-2); }
-    .checks { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 16px; font-size: 0.88rem; }
+    input[type="text"], input[type="number"], select {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 9px 11px; font-size: 0.9rem; outline: none; width: 100%;
+    }
+    input:focus, select:focus { border-color: var(--accent-2); }
+    details.advanced {
+      margin-top: 16px; background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
+    }
+    details.advanced summary {
+      cursor: pointer; font-weight: 600; font-size: 0.88rem; color: var(--muted);
+      user-select: none;
+    }
+    details.advanced[open] summary { color: var(--text); margin-bottom: 12px; }
+    .checks { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: 0.86rem; }
     .checks label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
-    .actions { display: flex; gap: 12px; align-items: center; margin-top: 20px; flex-wrap: wrap; }
+    .actions { display: flex; gap: 10px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
     button.primary {
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
       border: none; color: #fff; font-weight: 600; padding: 11px 22px;
@@ -75,8 +109,23 @@
     button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
     button.secondary {
       background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
-      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.84rem;
     }
+    button.secondary:hover { border-color: var(--accent-2); }
+    button.danger {
+      background: rgba(242, 95, 92, 0.16); border: 1px solid rgba(242, 95, 92, 0.5);
+      color: #ff9c9a; padding: 9px 16px; border-radius: 10px; cursor: pointer; font-size: 0.88rem; font-weight: 600;
+    }
+    button.success {
+      background: rgba(61, 220, 151, 0.15); border: 1px solid rgba(61, 220, 151, 0.5);
+      color: var(--green); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.84rem; font-weight: 600;
+    }
+    .banner {
+      padding: 11px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 0.86rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .banner.info { background: rgba(124, 109, 240, 0.14); border: 1px solid rgba(124, 109, 240, 0.45); color: #dcdfff; }
+    .banner.warn { background: rgba(244, 201, 93, 0.12); border: 1px solid rgba(244, 201, 93, 0.45); color: var(--yellow); }
     .progress-bar-wrap {
       width: 100%; height: 10px; background: var(--panel-2); border-radius: 999px;
       overflow: hidden; margin: 12px 0;
@@ -87,9 +136,9 @@
     }
     .log-box {
       background: #0a0b10; border: 1px solid var(--border); border-radius: 10px;
-      padding: 12px; max-height: 160px; overflow-y: auto;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem;
-      color: #b7c0de; white-space: pre-wrap;
+      padding: 12px; max-height: 170px; overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.77rem;
+      color: #b7c0de; white-space: pre-wrap; direction: ltr; text-align: left;
     }
     .track-row {
       display: flex; flex-direction: column; gap: 10px;
@@ -98,18 +147,53 @@
     }
     .track-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .track-meta { display: flex; align-items: center; gap: 12px; }
-    .cover { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: #262942; }
-    .ab-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .cover-wrap { position: relative; cursor: pointer; }
+    .cover { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; background: #262942; display: block; }
+    .cover-wrap:hover::after {
+      content: "✎"; position: absolute; inset: 0; background: rgba(0,0,0,0.55);
+      border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1rem;
+    }
+    .ab-controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .stem-btn {
-      padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--panel); color: var(--muted); cursor: pointer; font-size: 0.82rem; font-weight: 600;
+      padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--muted); cursor: pointer; font-size: 0.8rem; font-weight: 600;
     }
     .stem-btn.active { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
-    audio { width: 100%; height: 36px; margin-top: 4px; }
-    .hidden { display: none; }
+    audio { width: 100%; height: 36px; margin-top: 2px; }
+    .hidden { display: none !important; }
     a.dl-link {
-      color: var(--green); text-decoration: none; font-size: 0.85rem; font-weight: 600;
+      color: var(--green); text-decoration: none; font-size: 0.82rem; font-weight: 600;
       padding: 7px 12px; border: 1px solid rgba(61, 220, 151, 0.35); border-radius: 8px;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    a.mini-dl {
+      color: var(--muted); text-decoration: none; font-size: 0.76rem;
+      padding: 3px 8px; border: 1px solid var(--border); border-radius: 6px;
+    }
+    a.mini-dl:hover { color: var(--text); border-color: var(--accent-2); }
+    .waveform-box {
+      background: #0d0f1a; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin-top: 6px;
+    }
+    .waveform-canvas {
+      width: 100%; height: 68px; cursor: ew-resize; display: block; border-radius: 6px;
+    }
+    .meta-editor {
+      background: #101220; border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; margin-top: 6px;
+    }
+    .meta-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px;
+    }
+    .history-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; margin-top: 10px; flex-wrap: wrap;
+    }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: var(--panel-2);
+      border: 1px solid var(--green); color: var(--text); padding: 10px 16px;
+      border-radius: 10px; font-size: 0.86rem; z-index: 999; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
     }
   </style>
 </head>
@@ -117,105 +201,403 @@
   <div class="container">
     <header>
       <div class="brand">
-        <h1>Erteash Stem Extractor</h1>
-        <p>Studio-grade BS-RoFormer vocal &amp; instrumental batch separator for Erteash Studio V2</p>
+        <h1 data-i18n="appTitle">Erteash Stem Extractor</h1>
+        <p data-i18n="appSubtitle">Studio-grade vocal &amp; instrumental separator for Erteash Studio V2</p>
       </div>
-      <div style="display:flex; gap:10px; align-items:center;">
-        <div class="badge" id="deviceBadge">Detecting device...</div>
-        <button class="secondary" id="quitBtn" title="Stop local background server">Quit App</button>
+      <div class="header-actions">
+        <div class="badge" id="deviceBadge">Detecting...</div>
+        <button class="secondary" id="langBtn" title="Switch Persian / English">فارسی</button>
+        <button class="secondary" id="diagBtn" data-i18n="copyDiag">Copy Diagnostics</button>
+        <button class="secondary" id="quitBtn" data-i18n="quitApp">Quit App</button>
       </div>
     </header>
 
-    <div class="card">
-      <div class="dropzone" id="dropzone">
-        <strong>Drop audio files here or click to browse</strong>
-        <span>MP3, WAV, FLAC, M4A, OGG, AIFF — or enter a local folder path below for large libraries</span>
-        <input type="file" id="fileInput" multiple accept="audio/*" class="hidden" />
-      </div>
-      <div class="file-pills" id="filePills"></div>
+    <div class="banner warn hidden" id="preflightBanner"></div>
 
-      <div class="grid">
-        <label class="field">
-          Local Folder or File Path (optional — avoids copying large folders)
-          <div style="display:flex; gap:6px;">
-            <input type="text" id="localPath" placeholder="/Users/you/Music/album-folder" style="flex:1;" />
-            <button type="button" class="secondary" id="browseLocalBtn">Browse…</button>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="extract" data-i18n="tabExtract">Extract Songs</button>
+      <button class="tab-btn" data-tab="watch" data-i18n="tabWatch">Watch Folder (Auto)</button>
+      <button class="tab-btn" data-tab="history" data-i18n="tabHistory">Recent Batches</button>
+    </div>
+
+    <!-- TAB 1: EXTRACT -->
+    <div id="tab-extract">
+      <div class="card">
+        <div class="dropzone" id="dropzone">
+          <strong data-i18n="dropTitle">Drop songs here or click to choose audio files</strong>
+          <span data-i18n="dropSub">MP3, WAV, FLAC, M4A, OGG, AIFF — or pick a whole music folder below</span>
+          <input type="file" id="fileInput" multiple accept="audio/*" class="hidden" />
+        </div>
+        <div class="file-pills" id="filePills"></div>
+
+        <div class="grid">
+          <label class="field">
+            <span data-i18n="folderLabel">Or Choose a Music Folder</span>
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="localPath" placeholder="/Users/you/Music/album" style="flex:1;" />
+              <button type="button" class="secondary" id="browseLocalBtn" data-i18n="browse">Browse…</button>
+            </div>
+          </label>
+          <label class="field">
+            <span data-i18n="outputLabel">Save Output To</span>
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="outputDir" placeholder="Desktop/Erteash-Exports" style="flex:1;" />
+              <button type="button" class="secondary" id="browseOutBtn" data-i18n="browse">Browse…</button>
+            </div>
+          </label>
+          <label class="field">
+            <span data-i18n="modeLabel">Separation Mode</span>
+            <select id="sepMode" title="Hover or check hint below for exact AI model name"></select>
+            <div class="pro-hint" id="modeProHint"></div>
+          </label>
+          <label class="field" id="qualityField">
+            <span data-i18n="qualityLabel">Quality Preset</span>
+            <select id="quality" title="Hover or check hint below for exact AI model name"></select>
+            <div class="pro-hint" id="qualityProHint"></div>
+          </label>
+        </div>
+
+        <details class="advanced" id="advancedDrawer">
+          <summary data-i18n="advancedTitle">Advanced Studio Settings (Format, De-Reverb, Loudness, Offline &amp; Proxy)</summary>
+          <div class="grid" style="margin-top:8px;">
+            <label class="field">
+              <span data-i18n="formatLabel">Output Audio Format</span>
+              <select id="outputFormat">
+                <option value="wav" selected>WAV (24-bit / 44.1 kHz Studio)</option>
+                <option value="flac">FLAC (24-bit Lossless — ~50% smaller)</option>
+                <option value="mp3">MP3 (320 kbps CBR)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span data-i18n="proxyLabel">Network Proxy URL (optional — for model downloads)</span>
+              <input type="text" id="proxyUrl" placeholder="http://127.0.0.1:7890" />
+            </label>
           </div>
-        </label>
-        <label class="field">
-          Output Directory (optional — defaults to ./jobs/&lt;id&gt;/output)
-          <div style="display:flex; gap:6px;">
-            <input type="text" id="outputDir" placeholder="/Users/you/erteash-export" style="flex:1;" />
-            <button type="button" class="secondary" id="browseOutBtn">Browse…</button>
+          <div class="checks">
+            <label title="Applies Mel-Band RoFormer De-Reverb (19.17 dB SDR) to vocal stem">
+              <input type="checkbox" id="dereverbVocals" />
+              <span data-i18n="chkDereverb">Vocal De-Reverb / Dry Cleanup</span>
+            </label>
+            <label><input type="checkbox" id="genDemos" checked /> <span data-i18n="chkDemos">Generate 30s chorus demos</span></label>
+            <label><input type="checkbox" id="normDemos" checked /> <span data-i18n="chkNorm">Normalize demos (-14 LUFS)</span></label>
+            <label><input type="checkbox" id="trimSilence" /> <span data-i18n="chkTrim">Trim leading/trailing silence</span></label>
+            <label><input type="checkbox" id="extCover" checked /> <span data-i18n="chkCover">Extract cover art</span></label>
+            <label><input type="checkbox" id="genManifest" checked /> <span data-i18n="chkManifest">Generate Erteash CSV &amp; JSON manifest</span></label>
+            <label><input type="checkbox" id="recursive" /> <span data-i18n="chkRecursive">Include subfolders</span></label>
+            <label><input type="checkbox" id="skipExisting" checked /> <span data-i18n="chkSkip">Skip already processed (resume)</span></label>
+            <label title="Never access the internet; only use locally cached/bundled AI models">
+              <input type="checkbox" id="offlineMode" />
+              <span data-i18n="chkOffline">Strict Offline Mode (cached models only)</span>
+            </label>
           </div>
-        </label>
-        <label class="field">
-          Quality Preset
-          <select id="quality">
-            <option value="high" selected>High — BS-RoFormer 1297 (Recommended)</option>
-            <option value="ultra">Ultra — 2-Model RoFormer Ensemble (~2x slower)</option>
-            <option value="fast">Fast — MDX-NET Inst HQ 3</option>
-          </select>
-        </label>
-        <label class="field">
-          Output Format
-          <select id="outputFormat">
-            <option value="wav" selected>WAV (24-bit / 44.1 kHz Studio)</option>
-            <option value="flac">FLAC (24-bit Lossless — ~50% smaller)</option>
-            <option value="mp3">MP3 (320 kbps CBR)</option>
-          </select>
-        </label>
+        </details>
+
+        <div class="actions">
+          <button class="primary" id="startBtn" data-i18n="startBtn">Start Extraction</button>
+          <button class="danger hidden" id="cancelBtn" data-i18n="cancelBtn">Cancel Batch</button>
+          <span id="formError" style="color: var(--red); font-size: 0.86rem;"></span>
+        </div>
       </div>
 
-      <div class="checks">
-        <label><input type="checkbox" id="genDemos" checked /> Generate 30s chorus demos</label>
-        <label><input type="checkbox" id="extCover" checked /> Extract cover art</label>
-        <label><input type="checkbox" id="genManifest" checked /> Generate Erteash CSV &amp; JSON manifest</label>
-        <label><input type="checkbox" id="recursive" /> Scan subfolders recursively</label>
-        <label><input type="checkbox" id="skipExisting" checked /> Skip existing outputs (resume)</label>
-      </div>
-
-      <div class="actions">
-        <button class="primary" id="startBtn">Start Batch Extraction</button>
-        <span id="formError" style="color: var(--red); font-size: 0.86rem;"></span>
+      <div class="card hidden" id="jobCard">
+        <div class="banner info hidden" id="downloadBanner"></div>
+        <div class="track-head">
+          <div>
+            <strong id="jobTitle">Running batch...</strong>
+            <div id="jobSubtitle" style="color: var(--muted); font-size: 0.84rem; margin-top: 3px;"></div>
+          </div>
+          <div id="jobActions" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+        </div>
+        <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+        <details class="advanced" style="margin-top:8px;">
+          <summary data-i18n="techLogs">Technical Progress Log</summary>
+          <div class="log-box" id="logBox"></div>
+        </details>
+        <div id="resultsList"></div>
       </div>
     </div>
 
-    <div class="card hidden" id="jobCard">
-      <div class="track-head">
-        <div>
-          <strong id="jobTitle">Running batch...</strong>
-          <div id="jobSubtitle" style="color: var(--muted); font-size: 0.85rem; margin-top: 3px;"></div>
+    <!-- TAB 2: WATCH FOLDER -->
+    <div id="tab-watch" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0;" data-i18n="watchHeading">Watch Folder ("Drop &amp; Forget" Mode)</h3>
+        <p style="color:var(--muted); font-size:0.88rem; margin-top:-6px;" data-i18n="watchDesc">
+          Drop new songs into the Inbox folder at any time — they will be extracted automatically and saved to the Outbox folder.
+        </p>
+        <div class="grid">
+          <label class="field">
+            <span data-i18n="inboxLabel">Inbox Folder (Drop new songs here)</span>
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="watchInbox" placeholder="/Users/you/Desktop/Erteash-Inbox" style="flex:1;" />
+              <button type="button" class="secondary" id="browseWatchIn" data-i18n="browse">Browse…</button>
+            </div>
+          </label>
+          <label class="field">
+            <span data-i18n="outboxLabel">Outbox Folder (Finished stems appear here)</span>
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="watchOutbox" placeholder="/Users/you/Desktop/Erteash-Exports" style="flex:1;" />
+              <button type="button" class="secondary" id="browseWatchOut" data-i18n="browse">Browse…</button>
+            </div>
+          </label>
         </div>
-        <div id="manifestLinks" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+        <div class="actions">
+          <button class="primary" id="startWatchBtn" data-i18n="startWatch">Start Watching</button>
+          <button class="danger hidden" id="stopWatchBtn" data-i18n="stopWatch">Stop Watching</button>
+          <button class="secondary" id="openWatchOutBtn" data-i18n="openOutbox">Open Outbox Folder</button>
+          <span id="watchStatusText" style="color:var(--muted); font-size:0.86rem;"></span>
+        </div>
+        <div class="log-box" id="watchLogBox" style="margin-top:14px;"></div>
       </div>
-      <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
-      <div class="log-box" id="logBox"></div>
-      <div id="resultsList"></div>
+    </div>
+
+    <!-- TAB 3: RECENT BATCHES -->
+    <div id="tab-history" class="hidden">
+      <div class="card">
+        <div class="track-head">
+          <h3 style="margin:0;" data-i18n="historyHeading">Recent Batches</h3>
+          <button class="secondary" id="refreshHistoryBtn" data-i18n="refresh">Refresh</button>
+        </div>
+        <div id="historyList" style="margin-top:12px;"></div>
+      </div>
     </div>
   </div>
 
+  <div class="toast hidden" id="toast"></div>
+
   <script>
-    const dropzone = document.getElementById("dropzone");
-    const fileInput = document.getElementById("fileInput");
-    const filePills = document.getElementById("filePills");
-    const startBtn = document.getElementById("startBtn");
-    const formError = document.getElementById("formError");
-    const jobCard = document.getElementById("jobCard");
-    const jobTitle = document.getElementById("jobTitle");
-    const jobSubtitle = document.getElementById("jobSubtitle");
-    const progressBar = document.getElementById("progressBar");
-    const logBox = document.getElementById("logBox");
-    const resultsList = document.getElementById("resultsList");
-    const manifestLinks = document.getElementById("manifestLinks");
+    const I18N = {
+      en: {
+        appTitle: "Erteash Stem Extractor",
+        appSubtitle: "Studio-grade vocal & instrumental separator for Erteash Studio V2",
+        copyDiag: "Copy Diagnostics",
+        quitApp: "Quit App",
+        tabExtract: "Extract Songs",
+        tabWatch: "Watch Folder (Auto)",
+        tabHistory: "Recent Batches",
+        dropTitle: "Drop songs here or click to choose audio files",
+        dropSub: "MP3, WAV, FLAC, M4A, OGG, AIFF — or pick a whole music folder below",
+        folderLabel: "Or Choose a Music Folder",
+        outputLabel: "Save Output To",
+        modeLabel: "Separation Mode",
+        qualityLabel: "Quality Preset",
+        browse: "Browse…",
+        advancedTitle: "Advanced Studio Settings (Format, De-Reverb, Loudness, Offline & Proxy)",
+        formatLabel: "Output Audio Format",
+        proxyLabel: "Network Proxy URL (optional — for model downloads)",
+        chkDereverb: "Vocal De-Reverb / Dry Cleanup",
+        chkDemos: "Generate 30s chorus demos",
+        chkNorm: "Normalize demos (-14 LUFS)",
+        chkTrim: "Trim leading/trailing silence",
+        chkCover: "Extract cover art",
+        chkManifest: "Generate Erteash CSV & JSON manifest",
+        chkRecursive: "Include subfolders",
+        chkSkip: "Skip already processed (resume)",
+        chkOffline: "Strict Offline Mode (cached models only)",
+        startBtn: "Start Extraction",
+        cancelBtn: "Cancel Batch",
+        techLogs: "Technical Progress Log",
+        watchHeading: "Watch Folder (\"Drop & Forget\" Mode)",
+        watchDesc: "Drop new songs into the Inbox folder at any time — they will be extracted automatically and saved to the Outbox folder.",
+        inboxLabel: "Inbox Folder (Drop new songs here)",
+        outboxLabel: "Outbox Folder (Finished stems appear here)",
+        startWatch: "Start Watching",
+        stopWatch: "Stop Watching",
+        openOutbox: "Open Outbox Folder",
+        historyHeading: "Recent Batches",
+        refresh: "Refresh",
+        openFolder: "Open Output Folder",
+        downloadZip: "Download All (.zip)",
+        downloadCsv: "CSV Manifest",
+        downloadJson: "JSON Manifest",
+        saveManifest: "Save Manifest Changes",
+        editMeta: "Edit Info & Price",
+        chorusPicker: "30s Demo Picker",
+        recutBtn: "Re-cut 30s Demo",
+        noHistory: "No completed batches yet.",
+        viewBatch: "Open Batch",
+        cachedTag: "Ready offline",
+        downloadTag: "Auto-downloads once",
+      },
+      fa: {
+        appTitle: "جداساز هوشمند ارتعاش استودیو",
+        appSubtitle: "استخراج استودیویی بی‌کلام، وکال، کارائوکه و دمو برای ارتعاش استودیو V2",
+        copyDiag: "کپی اطلاعات سیستم",
+        quitApp: "خروج از برنامه",
+        tabExtract: "جداسازی آهنگ‌ها",
+        tabWatch: "پوشه خودکار (Watch)",
+        tabHistory: "پردازش‌های اخیر",
+        dropTitle: "آهنگ‌ها را اینجا بکشید و رها کنید یا کلیک کنید",
+        dropSub: "پشتیبانی از MP3, WAV, FLAC, M4A, OGG — یا کل پوشه موسیقی را پایین انتخاب کنید",
+        folderLabel: "یا انتخاب پوشه موسیقی",
+        outputLabel: "محل ذخیره خروجی‌ها",
+        modeLabel: "حالت جداسازی",
+        qualityLabel: "کیفیت پردازش",
+        browse: "انتخاب پوشه…",
+        advancedTitle: "تنظیمات پیشرفته (فرمت، حذف ریورب، نرمال‌سازی صدا، حالت آفلاین و پروکسی)",
+        formatLabel: "فرمت فایل خروجی",
+        proxyLabel: "آدرس پروکسی (اختیاری — برای دانلود مدل)",
+        chkDereverb: "حذف ریورب و اکو از صدای خواننده (De-Reverb)",
+        chkDemos: "ساخت خودکار دمو ۳۰ ثانیه‌ای (اوج آهنگ)",
+        chkNorm: "تنظیم یکنواخت بلندی دموها (-14 LUFS)",
+        chkTrim: "حذف سکوت ابتدا و انتهای فایل‌ها",
+        chkCover: "استخراج کاور آهنگ",
+        chkManifest: "ساخت فایل‌های CSV و JSON برای سایت ارتعاش",
+        chkRecursive: "بررسی زیرپوشه‌ها",
+        chkSkip: "رد کردن فایل‌های قبلاً پردازش‌شده",
+        chkOffline: "حالت کاملاً آفلاین (فقط مدل‌های ذخیره شده)",
+        startBtn: "شروع جداسازی",
+        cancelBtn: "توقف عملیات",
+        techLogs: "گزارش فنی مراحل پردازش",
+        watchHeading: "پوشه خودکار (Watch Folder)",
+        watchDesc: "هر آهنگی داخل پوشه ورودی قرار دهید، به صورت خودکار جداسازی شده و در پوشه خروجی ذخیره می‌شود.",
+        inboxLabel: "پوشه ورودی (آهنگ‌های جدید را اینجا بگذارید)",
+        outboxLabel: "پوشه خروجی (فایل‌های آماده اینجا ذخیره می‌شوند)",
+        startWatch: "شروع نظارت خودکار",
+        stopWatch: "توقف نظارت",
+        openOutbox: "باز کردن پوشه خروجی",
+        historyHeading: "پردازش‌های اخیر",
+        refresh: "به‌روزرسانی",
+        openFolder: "باز کردن پوشه خروجی",
+        downloadZip: "دانلود همه (ZIP)",
+        downloadCsv: "دانلود CSV سایت",
+        downloadJson: "دانلود JSON سایت",
+        saveManifest: "ذخیره تغییرات اطلاعات",
+        editMeta: "ویرایش اطلاعات و قیمت",
+        chorusPicker: "انتخاب بازه دمو ۳۰ ثانیه‌ای",
+        recutBtn: "برش مجدد دمو ۳۰ ثانیه‌ای",
+        noHistory: "هنوز هیچ پردازشی ثبت نشده است.",
+        viewBatch: "مشاهده نتایج",
+        cachedTag: "آماده آفلاین",
+        downloadTag: "دانلود خودکار بار اول",
+      }
+    };
 
+    let lang = localStorage.getItem("erteash_lang") || "en";
+    let appInfo = null;
     let selectedFiles = [];
+    let currentJobId = null;
+    let currentManifestTracks = [];
+    let watchPollTimer = null;
 
-    fetch("/api/info").then(r => r.json()).then(info => {
-      document.getElementById("deviceBadge").textContent =
-        `v${info.version} · Device: ${info.device.toUpperCase()}`;
+    function t(key) {
+      return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+
+    function applyLanguage() {
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
+      document.getElementById("langBtn").textContent = lang === "fa" ? "English" : "فارسی";
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        if (key && I18N[lang][key]) el.textContent = I18N[lang][key];
+      });
+      if (appInfo) populateSelects();
+    }
+
+    document.getElementById("langBtn").addEventListener("click", () => {
+      lang = lang === "en" ? "fa" : "en";
+      localStorage.setItem("erteash_lang", lang);
+      applyLanguage();
     });
 
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        ["extract", "watch", "history"].forEach(id => {
+          document.getElementById(`tab-${id}`).classList.toggle("hidden", id !== tab);
+        });
+        if (tab === "history") loadHistory();
+        if (tab === "watch") refreshWatchStatus();
+      });
+    });
+
+    function populateSelects() {
+      const modeSel = document.getElementById("sepMode");
+      const prevMode = modeSel.value || "vocal_inst";
+      modeSel.innerHTML = "";
+      (appInfo.modes || []).forEach(m => {
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        opt.textContent = lang === "fa" ? m.friendly_label_fa : m.friendly_label;
+        opt.title = `Pro Model: ${m.pro_name}`;
+        modeSel.appendChild(opt);
+      });
+      modeSel.value = prevMode;
+
+      const qualSel = document.getElementById("quality");
+      const prevQual = qualSel.value || "high";
+      qualSel.innerHTML = "";
+      (appInfo.presets || []).forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        const cacheMark = p.cached ? `✓` : `↓ ~${p.approx_download_mb}MB`;
+        opt.textContent = `${lang === "fa" ? p.friendly_label_fa : p.friendly_label} (${cacheMark})`;
+        opt.title = `Pro Model: ${p.pro_name}`;
+        qualSel.appendChild(opt);
+      });
+      qualSel.value = prevQual;
+      updateProHints();
+    }
+
+    function updateProHints() {
+      if (!appInfo) return;
+      const m = (appInfo.modes || []).find(x => x.id === document.getElementById("sepMode").value);
+      const p = (appInfo.presets || []).find(x => x.id === document.getElementById("quality").value);
+      const modeHint = document.getElementById("modeProHint");
+      const qualHint = document.getElementById("qualityProHint");
+      const qualField = document.getElementById("qualityField");
+
+      if (m) {
+        const status = m.cached ? t("cachedTag") : `${t("downloadTag")} (~${m.approx_download_mb} MB)`;
+        modeHint.textContent = `Pro: ${m.pro_name}${m.models.length ? " · " + status : ""}`;
+        modeHint.title = m.pro_name;
+        qualField.style.opacity = m.id === "vocal_inst" ? "1" : "0.55";
+      }
+      if (p) {
+        const status = p.cached ? t("cachedTag") : `${t("downloadTag")} (~${p.approx_download_mb} MB)`;
+        qualHint.textContent = `Pro: ${p.pro_name} · ${status}`;
+        qualHint.title = p.pro_name;
+      }
+    }
+
+    document.getElementById("sepMode").addEventListener("change", updateProHints);
+    document.getElementById("quality").addEventListener("change", updateProHints);
+
+    async function initApp() {
+      const res = await fetch("/api/info");
+      appInfo = await res.json();
+      document.getElementById("deviceBadge").textContent =
+        `v${appInfo.version} · ${appInfo.device.toUpperCase()}${appInfo.offline_mode ? " · OFFLINE" : ""}`;
+      document.getElementById("outputDir").value = appInfo.default_output_dir || "";
+      document.getElementById("watchOutbox").value = appInfo.default_output_dir || "";
+      document.getElementById("offlineMode").checked = Boolean(appInfo.offline_mode);
+
+      const preflight = [];
+      if (!appInfo.ffmpeg_ok) preflight.push("FFmpeg not detected — audio decoding may fail.");
+      if (appInfo.free_disk_gb > 0 && appInfo.free_disk_gb < 2.0) {
+        preflight.push(`Low disk space (${appInfo.free_disk_gb} GB free). At least 2 GB recommended.`);
+      }
+      const banner = document.getElementById("preflightBanner");
+      if (preflight.length) {
+        banner.textContent = preflight.join("  ");
+        banner.classList.remove("hidden");
+      }
+      applyLanguage();
+    }
+    initApp();
+
+    // Folder pickers
     async function pickFolderInto(inputId) {
       try {
         const res = await fetch("/api/pick-folder", { method: "POST" });
@@ -225,22 +607,44 @@
     }
     document.getElementById("browseLocalBtn").addEventListener("click", () => pickFolderInto("localPath"));
     document.getElementById("browseOutBtn").addEventListener("click", () => pickFolderInto("outputDir"));
+    document.getElementById("browseWatchIn").addEventListener("click", () => pickFolderInto("watchInbox"));
+    document.getElementById("browseWatchOut").addEventListener("click", () => pickFolderInto("watchOutbox"));
 
-    document.getElementById("quitBtn").addEventListener("click", async () => {
-      if (!confirm("Stop Erteash Stem Extractor background server?")) return;
-      try { await fetch("/api/shutdown", { method: "POST" }); } catch (_) {}
-      document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;font-family:sans-serif;color:#eef0f8;"><div><h2>Erteash Stem Extractor stopped.</h2><p style="color:#98a0be;">You can safely close this browser tab.</p></div></div>';
-    });
-
-    function renderFiles() {
-      filePills.innerHTML = selectedFiles.map(f => `<span class="pill">${f.name}</span>`).join("");
+    async function openFolderInOS(path) {
+      if (!path) return;
+      const res = await fetch("/api/open-folder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        showToast(d.detail || "Could not open folder");
+      }
     }
 
-    dropzone.addEventListener("click", () => fileInput.click());
-    fileInput.addEventListener("change", (e) => {
-      selectedFiles = Array.from(e.target.files);
-      renderFiles();
+    document.getElementById("diagBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/diagnostics");
+      const diag = await res.json();
+      await navigator.clipboard.writeText(JSON.stringify(diag, null, 2));
+      showToast(lang === "fa" ? "اطلاعات سیستم کپی شد" : "Diagnostics copied to clipboard!");
     });
+
+    document.getElementById("quitBtn").addEventListener("click", async () => {
+      if (!confirm(lang === "fa" ? "برنامه بسته شود؟" : "Stop Erteash Stem Extractor?")) return;
+      try { await fetch("/api/shutdown", { method: "POST" }); } catch (_) {}
+      document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;font-family:sans-serif;color:#eef0f8;text-align:center;"><div><h2>Erteash Stem Extractor stopped.</h2><p style="color:#98a0be;">You can safely close this window.</p></div></div>';
+    });
+
+    // Drag & drop
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const filePills = document.getElementById("filePills");
+    function renderFiles() {
+      filePills.innerHTML = selectedFiles.map(f => `<span class="pill">♪ ${f.name}</span>`).join("");
+    }
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => { selectedFiles = Array.from(e.target.files); renderFiles(); });
     dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
     dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
     dropzone.addEventListener("drop", (e) => {
@@ -250,6 +654,11 @@
       renderFiles();
     });
 
+    // Start & Cancel job
+    const startBtn = document.getElementById("startBtn");
+    const cancelBtn = document.getElementById("cancelBtn");
+    const formError = document.getElementById("formError");
+
     startBtn.addEventListener("click", async () => {
       formError.textContent = "";
       const fd = new FormData();
@@ -257,12 +666,18 @@
       fd.append("local_path", document.getElementById("localPath").value);
       fd.append("output_dir", document.getElementById("outputDir").value);
       fd.append("quality", document.getElementById("quality").value);
+      fd.append("mode", document.getElementById("sepMode").value);
+      fd.append("dereverb_vocals", document.getElementById("dereverbVocals").checked);
       fd.append("output_format", document.getElementById("outputFormat").value);
       fd.append("generate_demos", document.getElementById("genDemos").checked);
+      fd.append("normalize_demos", document.getElementById("normDemos").checked);
+      fd.append("trim_silence", document.getElementById("trimSilence").checked);
       fd.append("extract_cover", document.getElementById("extCover").checked);
       fd.append("generate_manifest", document.getElementById("genManifest").checked);
       fd.append("recursive", document.getElementById("recursive").checked);
       fd.append("skip_existing", document.getElementById("skipExisting").checked);
+      fd.append("offline_mode", document.getElementById("offlineMode").checked);
+      fd.append("proxy_url", document.getElementById("proxyUrl").value);
 
       startBtn.disabled = true;
       try {
@@ -273,6 +688,8 @@
           startBtn.disabled = false;
           return;
         }
+        currentJobId = data.job_id;
+        cancelBtn.classList.remove("hidden");
         watchJob(data.job_id);
       } catch (err) {
         formError.textContent = String(err);
@@ -280,82 +697,160 @@
       }
     });
 
-    function basename(p) {
-      if (!p) return "";
-      return p.split(/[\\/]/).pop();
-    }
+    cancelBtn.addEventListener("click", async () => {
+      if (!currentJobId) return;
+      cancelBtn.disabled = true;
+      await fetch(`/api/jobs/${currentJobId}/cancel`, { method: "POST" });
+      showToast(lang === "fa" ? "در حال توقف پس از آهنگ فعلی..." : "Stopping after current track...");
+    });
+
+    function basename(p) { return p ? p.split(/[\\/]/).pop() : ""; }
 
     function watchJob(jobId) {
+      const jobCard = document.getElementById("jobCard");
+      const downloadBanner = document.getElementById("downloadBanner");
       jobCard.classList.remove("hidden");
-      resultsList.innerHTML = "";
-      manifestLinks.innerHTML = "";
-      const es = new EventSource(`/api/jobs/${jobId}/events`);
+      document.getElementById("resultsList").innerHTML = "";
+      document.getElementById("jobActions").innerHTML = "";
 
+      const es = new EventSource(`/api/jobs/${jobId}/events`);
       es.onmessage = (ev) => {
         const snap = JSON.parse(ev.data);
-        jobTitle.textContent = `Job ${snap.job_id} — ${snap.status.toUpperCase()}`;
-        jobSubtitle.textContent = `${snap.current_message}  (Output: ${snap.output_dir})`;
+        document.getElementById("jobTitle").textContent = `Batch ${snap.job_id} — ${snap.status.toUpperCase()}`;
+        document.getElementById("jobSubtitle").textContent = `${snap.current_message}  (${snap.output_dir})`;
+
+        if (snap.downloading_model) {
+          downloadBanner.textContent = `⬇ ${snap.downloading_model}`;
+          downloadBanner.classList.remove("hidden");
+        } else {
+          downloadBanner.classList.add("hidden");
+        }
+
         const pct = snap.progress_total > 0
           ? Math.round((snap.progress_index / snap.progress_total) * 100)
-          : (snap.status === "done" ? 100 : 10);
-        progressBar.style.width = `${pct}%`;
+          : (snap.status === "done" ? 100 : 12);
+        document.getElementById("progressBar").style.width = `${pct}%`;
+        const logBox = document.getElementById("logBox");
         logBox.textContent = (snap.logs || []).join("\n");
         logBox.scrollTop = logBox.scrollHeight;
 
-        if (snap.status === "done" || snap.status === "error") {
+        if (["done", "error", "cancelled"].includes(snap.status)) {
           es.close();
           startBtn.disabled = false;
+          cancelBtn.classList.add("hidden");
+          cancelBtn.disabled = false;
           if (snap.report) renderResults(jobId, snap.report);
         }
       };
     }
 
-    function renderResults(jobId, report) {
+    async function renderResults(jobId, report) {
+      currentJobId = jobId;
+      const actions = document.getElementById("jobActions");
+      actions.innerHTML = "";
+
+      const openBtn = document.createElement("button");
+      openBtn.className = "success";
+      openBtn.textContent = `📂 ${t("openFolder")}`;
+      openBtn.addEventListener("click", () => openFolderInOS(report.output_dir));
+      actions.appendChild(openBtn);
+
+      actions.insertAdjacentHTML("beforeend", `<a class="dl-link" href="/api/jobs/${jobId}/download-zip" download>⬇ ${t("downloadZip")}</a>`);
       if (report.manifest_csv) {
-        manifestLinks.innerHTML += `<a class="dl-link" href="/api/jobs/${jobId}/files/bulk-manifest.csv" download>Download CSV Manifest</a>`;
+        actions.insertAdjacentHTML("beforeend", `<a class="dl-link" href="/api/jobs/${jobId}/files/bulk-manifest.csv" download>${t("downloadCsv")}</a>`);
       }
       if (report.manifest_json) {
-        manifestLinks.innerHTML += `<a class="dl-link" href="/api/jobs/${jobId}/files/bulk-manifest.json" download>Download JSON Manifest</a>`;
+        actions.insertAdjacentHTML("beforeend", `<a class="dl-link" href="/api/jobs/${jobId}/files/bulk-manifest.json" download>${t("downloadJson")}</a>`);
       }
 
+      // Load manifest for inline editing
+      currentManifestTracks = [];
+      try {
+        const mRes = await fetch(`/api/jobs/${jobId}/manifest`);
+        const mData = await mRes.json();
+        currentManifestTracks = mData.tracks || [];
+      } catch (_) {}
+
+      const manifestBySlug = {};
+      currentManifestTracks.forEach(m => { manifestBySlug[m.slug] = m; });
+
+      const resultsList = document.getElementById("resultsList");
       resultsList.innerHTML = "";
-      (report.tracks || []).forEach((t, idx) => {
+
+      (report.tracks || []).forEach((tr) => {
         const row = document.createElement("div");
         row.className = "track-row";
-        const coverHtml = t.cover_path
-          ? `<img class="cover" src="/api/jobs/${jobId}/files/${encodeURIComponent(basename(t.cover_path))}" alt="cover" />`
-          : `<div class="cover"></div>`;
 
-        if (t.status === "error") {
-          row.innerHTML = `<div class="track-head"><strong>${t.title}</strong><span style="color:var(--red)">Error: ${t.error}</span></div>`;
+        if (tr.status === "error") {
+          row.innerHTML = `<div class="track-head"><strong>${tr.title}</strong><span style="color:var(--red)">Error: ${tr.error}</span></div>`;
           resultsList.appendChild(row);
           return;
         }
 
+        const coverUrl = tr.cover_path
+          ? `/api/jobs/${jobId}/files/${encodeURIComponent(basename(tr.cover_path))}`
+          : "";
+        const coverHtml = coverUrl
+          ? `<img class="cover" src="${coverUrl}" alt="cover" />`
+          : `<div class="cover"></div>`;
+
         const stems = {
-          full: `/api/jobs/${jobId}/files/${encodeURIComponent(basename(t.full_path))}`,
-          inst: `/api/jobs/${jobId}/files/${encodeURIComponent(basename(t.inst_path))}`,
-          vocal: `/api/jobs/${jobId}/files/${encodeURIComponent(basename(t.vocal_path))}`,
+          full: `/api/jobs/${jobId}/files/${encodeURIComponent(basename(tr.full_path))}`,
+          inst: `/api/jobs/${jobId}/files/${encodeURIComponent(basename(tr.inst_path))}`,
+          vocal: `/api/jobs/${jobId}/files/${encodeURIComponent(basename(tr.vocal_path))}`,
         };
+        if (tr.extra_stem_paths) {
+          Object.entries(tr.extra_stem_paths).forEach(([k, p]) => {
+            stems[k] = `/api/jobs/${jobId}/files/${encodeURIComponent(basename(p))}`;
+          });
+        }
+        if (tr.demo_full_path) {
+          stems.demo = `/api/jobs/${jobId}/files/${encodeURIComponent(basename(tr.demo_full_path))}`;
+        }
+
+        const warnHtml = (tr.quality_warnings || [])
+          .map(w => `<span class="pill warn-pill" title="${w}">⚠ ${w}</span>`)
+          .join("");
+        const metaBadges = [
+          tr.bpm ? `<span class="pill meta-pill">${tr.bpm} BPM</span>` : "",
+          tr.musical_key ? `<span class="pill meta-pill">Key: ${tr.musical_key}</span>` : "",
+          tr.source_bitrate_kbps ? `<span class="pill">${tr.source_bitrate_kbps} kbps</span>` : "",
+        ].join("");
+
+        const stemBtnsHtml = Object.keys(stems).map((k, i) =>
+          `<button class="stem-btn ${i === 0 ? "active" : ""}" data-stem="${k}">${k.toUpperCase()}</button>`
+        ).join("");
+
+        const miniDlHtml = Object.entries(stems).map(([k, url]) =>
+          `<a class="mini-dl" href="${url}" download>⬇ ${k}</a>`
+        ).join("");
 
         row.innerHTML = `
           <div class="track-head">
             <div class="track-meta">
-              ${coverHtml}
+              <label class="cover-wrap" title="Click to upload/replace cover art">
+                ${coverHtml}
+                <input type="file" accept="image/*" class="hidden cover-upload" />
+              </label>
               <div>
-                <strong>${t.title}</strong>
-                <div style="color:var(--muted); font-size:0.82rem;">${t.singer} · slug: <code>${t.slug}</code> · ${t.elapsed_sec}s</div>
+                <strong class="t-title">${tr.title}</strong>
+                <div style="color:var(--muted); font-size:0.81rem;">${tr.singer} · <code>${tr.slug}</code> · ${tr.elapsed_sec}s</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:5px;">${metaBadges}${warnHtml}</div>
               </div>
             </div>
-            <div class="ab-controls" data-idx="${idx}">
-              <button class="stem-btn active" data-stem="full">Full</button>
-              <button class="stem-btn" data-stem="inst">Instrumental</button>
-              <button class="stem-btn" data-stem="vocal">Vocal</button>
+            <div class="ab-controls">
+              ${stemBtnsHtml}
+              <button class="secondary wave-toggle" style="padding:5px 10px; font-size:0.78rem;">🎛 ${t("chorusPicker")}</button>
+              <button class="secondary meta-toggle" style="padding:5px 10px; font-size:0.78rem;">✎ ${t("editMeta")}</button>
             </div>
           </div>
           <audio controls preload="metadata" src="${stems.full}"></audio>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">${miniDlHtml}</div>
+          <div class="waveform-box hidden"></div>
+          <div class="meta-editor hidden"></div>
         `;
 
+        // Synchronized A/B stem switching
         const audio = row.querySelector("audio");
         const buttons = row.querySelectorAll(".stem-btn");
         buttons.forEach(btn => {
@@ -372,9 +867,254 @@
           });
         });
 
+        // Cover upload
+        const coverInput = row.querySelector(".cover-upload");
+        coverInput.addEventListener("change", async (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const fd = new FormData();
+          fd.append("file", f);
+          const res = await fetch(`/api/jobs/${jobId}/tracks/${encodeURIComponent(tr.slug)}/cover`, { method: "POST", body: fd });
+          if (res.ok) {
+            const data = await res.json();
+            const wrap = row.querySelector(".cover-wrap");
+            const existing = wrap.querySelector(".cover");
+            const img = document.createElement("img");
+            img.className = "cover";
+            img.src = data.cover_url;
+            existing.replaceWith(img);
+            showToast(lang === "fa" ? "کاور آهنگ ذخیره شد" : "Cover art updated!");
+          }
+        });
+
+        // Interactive 30s Demo Waveform Picker
+        const waveBox = row.querySelector(".waveform-box");
+        row.querySelector(".wave-toggle").addEventListener("click", async () => {
+          waveBox.classList.toggle("hidden");
+          if (waveBox.dataset.loaded || waveBox.classList.contains("hidden")) return;
+          waveBox.dataset.loaded = "1";
+          waveBox.innerHTML = `<div style="color:var(--muted); font-size:0.82rem;">Loading waveform...</div>`;
+          const res = await fetch(`/api/jobs/${jobId}/tracks/${encodeURIComponent(tr.slug)}/peaks`);
+          if (!res.ok) { waveBox.innerHTML = "Waveform unavailable."; return; }
+          const pk = await res.json();
+          let startSec = Number(pk.demo_start_sec || 0);
+          const totalDur = Math.max(1, Number(pk.duration_sec || 30));
+          const demoLen = Math.min(30, totalDur);
+
+          waveBox.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:10px; flex-wrap:wrap;">
+              <span style="font-size:0.82rem; color:var(--muted);">
+                Click or drag on waveform to position the 30s demo window:
+                <strong class="win-readout" style="color:var(--green);"></strong>
+              </span>
+              <button class="success recut-btn">${t("recutBtn")}</button>
+            </div>
+            <canvas class="waveform-canvas" width="900" height="68"></canvas>
+          `;
+          const canvas = waveBox.querySelector("canvas");
+          const ctx = canvas.getContext("2d");
+          const readout = waveBox.querySelector(".win-readout");
+
+          function draw() {
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+            const peaks = pk.peaks || [];
+            const barW = w / Math.max(1, peaks.length);
+            const x1 = (startSec / totalDur) * w;
+            const x2 = (Math.min(totalDur, startSec + demoLen) / totalDur) * w;
+
+            // Highlight 30s window
+            ctx.fillStyle = "rgba(61, 220, 151, 0.18)";
+            ctx.fillRect(x1, 0, x2 - x1, h);
+            ctx.strokeStyle = "#3ddc97";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x1, 1, x2 - x1, h - 2);
+
+            peaks.forEach((v, i) => {
+              const bx = i * barW;
+              const bh = Math.max(3, v * (h - 10));
+              const inWin = bx >= x1 && bx <= x2;
+              ctx.fillStyle = inWin ? "#3ddc97" : "#4a5178";
+              ctx.fillRect(bx, (h - bh) / 2, Math.max(1.5, barW - 1), bh);
+            });
+            readout.textContent = `${startSec.toFixed(1)}s – ${Math.min(totalDur, startSec + demoLen).toFixed(1)}s`;
+          }
+          draw();
+
+          let dragging = false;
+          function updateFromEvent(ev) {
+            const rect = canvas.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+            startSec = Math.max(0, Math.min(totalDur - demoLen, ratio * totalDur - demoLen / 2));
+            draw();
+          }
+          canvas.addEventListener("mousedown", (e) => { dragging = true; updateFromEvent(e); });
+          window.addEventListener("mousemove", (e) => { if (dragging) updateFromEvent(e); });
+          window.addEventListener("mouseup", () => { dragging = false; });
+
+          waveBox.querySelector(".recut-btn").addEventListener("click", async (e) => {
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            const r = await fetch(`/api/jobs/${jobId}/tracks/${encodeURIComponent(tr.slug)}/recut-demo`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                start_sec: startSec,
+                duration_sec: demoLen,
+                normalize_lufs: document.getElementById("normDemos").checked ? -14.0 : null,
+              }),
+            });
+            btn.disabled = false;
+            if (r.ok) {
+              const d = await r.json();
+              stems.demo = d.demo_urls.full;
+              showToast(lang === "fa" ? "دمو ۳۰ ثانیه‌ای با موفقیت برش خورد!" : "30s demo clips regenerated!");
+            }
+          });
+        });
+
+        // Inline Metadata & Pricing Editor
+        const metaBox = row.querySelector(".meta-editor");
+        row.querySelector(".meta-toggle").addEventListener("click", () => {
+          metaBox.classList.toggle("hidden");
+          if (metaBox.dataset.loaded || metaBox.classList.contains("hidden")) return;
+          metaBox.dataset.loaded = "1";
+          const m = manifestBySlug[tr.slug] || {
+            slug: tr.slug, title: tr.title, singer: tr.singer,
+            album: "تک‌آهنگ استودیویی", category: "پاپ", emotion: "احساسی",
+            producer: "تیم استودیو ارتعاش", bpm: tr.bpm || 100, musicalKey: tr.musical_key || "Am",
+            priceFull: 99000, priceInstrumental: 99000, priceVocal: 99000, priceBundle: 239000,
+          };
+          metaBox.innerHTML = `
+            <div class="meta-grid">
+              <label class="field">Title<input type="text" data-k="title" value="${m.title || ""}" /></label>
+              <label class="field">Singer<input type="text" data-k="singer" value="${m.singer || ""}" /></label>
+              <label class="field">Album<input type="text" data-k="album" value="${m.album || ""}" /></label>
+              <label class="field">Category<input type="text" data-k="category" value="${m.category || ""}" /></label>
+              <label class="field">Emotion<input type="text" data-k="emotion" value="${m.emotion || ""}" /></label>
+              <label class="field">Producer<input type="text" data-k="producer" value="${m.producer || ""}" /></label>
+              <label class="field">BPM<input type="number" data-k="bpm" value="${m.bpm || 100}" /></label>
+              <label class="field">Musical Key<input type="text" data-k="musicalKey" value="${m.musicalKey || "Am"}" /></label>
+              <label class="field">Stem Price<input type="number" data-k="priceFull" value="${m.priceFull || 99000}" /></label>
+              <label class="field">Bundle Price<input type="number" data-k="priceBundle" value="${m.priceBundle || 239000}" /></label>
+            </div>
+            <div class="actions" style="margin-top:12px;">
+              <button class="success save-meta-btn">${t("saveManifest")}</button>
+            </div>
+          `;
+          metaBox.querySelector(".save-meta-btn").addEventListener("click", async () => {
+            metaBox.querySelectorAll("input[data-k]").forEach(inp => {
+              const k = inp.dataset.k;
+              m[k] = inp.type === "number" ? Number(inp.value) : inp.value;
+            });
+            m.priceInstrumental = m.priceFull;
+            m.priceVocal = m.priceFull;
+            if (!manifestBySlug[tr.slug]) {
+              currentManifestTracks.push(m);
+              manifestBySlug[tr.slug] = m;
+            }
+            const r = await fetch(`/api/jobs/${jobId}/manifest`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ tracks: currentManifestTracks }),
+            });
+            if (r.ok) {
+              row.querySelector(".t-title").textContent = m.title;
+              showToast(lang === "fa" ? "فایل‌های CSV و JSON به‌روزرسانی شدند!" : "Manifest CSV & JSON saved!");
+            }
+          });
+        });
+
         resultsList.appendChild(row);
       });
     }
+
+    // Watch Folder controls
+    async function refreshWatchStatus() {
+      const res = await fetch("/api/watch");
+      const st = await res.json();
+      document.getElementById("startWatchBtn").classList.toggle("hidden", Boolean(st.running));
+      document.getElementById("stopWatchBtn").classList.toggle("hidden", !st.running);
+      document.getElementById("watchStatusText").textContent = st.running
+        ? `Active · Processed: ${st.processed_count || 0} · ${st.current_message}`
+        : (st.current_message || "Stopped");
+      document.getElementById("watchLogBox").textContent = (st.logs || []).join("\n");
+    }
+
+    document.getElementById("startWatchBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/watch/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          inbox_dir: document.getElementById("watchInbox").value,
+          outbox_dir: document.getElementById("watchOutbox").value,
+          quality: document.getElementById("quality").value,
+          mode: document.getElementById("sepMode").value,
+          dereverb_vocals: document.getElementById("dereverbVocals").checked,
+          output_format: document.getElementById("outputFormat").value,
+          normalize_demos: document.getElementById("normDemos").checked,
+          offline_mode: document.getElementById("offlineMode").checked,
+          proxy_url: document.getElementById("proxyUrl").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { showToast(data.detail || "Could not start watch folder"); return; }
+      refreshWatchStatus();
+      clearInterval(watchPollTimer);
+      watchPollTimer = setInterval(refreshWatchStatus, 2500);
+    });
+
+    document.getElementById("stopWatchBtn").addEventListener("click", async () => {
+      await fetch("/api/watch/stop", { method: "POST" });
+      clearInterval(watchPollTimer);
+      refreshWatchStatus();
+    });
+
+    document.getElementById("openWatchOutBtn").addEventListener("click", () => {
+      openFolderInOS(document.getElementById("watchOutbox").value);
+    });
+
+    // Recent Batches / History
+    async function loadHistory() {
+      const res = await fetch("/api/jobs");
+      const data = await res.json();
+      const list = document.getElementById("historyList");
+      const jobs = data.jobs || [];
+      if (!jobs.length) {
+        list.innerHTML = `<p style="color:var(--muted);">${t("noHistory")}</p>`;
+        return;
+      }
+      list.innerHTML = "";
+      jobs.forEach(j => {
+        const div = document.createElement("div");
+        div.className = "history-item";
+        const dt = new Date((j.created_at || 0) * 1000).toLocaleString();
+        div.innerHTML = `
+          <div>
+            <strong>Batch ${j.job_id}</strong> <span class="pill">${j.status.toUpperCase()}</span>
+            <span class="pill">${j.mode} · ${j.quality}</span>
+            <div style="color:var(--muted); font-size:0.8rem; margin-top:4px;">${dt} · ${j.output_dir}</div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="secondary open-hist-folder">📂 ${t("openFolder")}</button>
+            <button class="primary view-hist-btn" style="padding:7px 14px; font-size:0.84rem;">${t("viewBatch")}</button>
+          </div>
+        `;
+        div.querySelector(".open-hist-folder").addEventListener("click", () => openFolderInOS(j.output_dir));
+        div.querySelector(".view-hist-btn").addEventListener("click", async () => {
+          const jr = await fetch(`/api/jobs/${j.job_id}`);
+          const snap = await jr.json();
+          document.querySelector('[data-tab="extract"]').click();
+          document.getElementById("jobCard").classList.remove("hidden");
+          document.getElementById("jobTitle").textContent = `Batch ${snap.job_id} — ${snap.status.toUpperCase()}`;
+          document.getElementById("jobSubtitle").textContent = `${snap.current_message} (${snap.output_dir})`;
+          document.getElementById("progressBar").style.width = "100%";
+          if (snap.report) renderResults(snap.job_id, snap.report);
+        });
+        list.appendChild(div);
+      });
+    }
+    document.getElementById("refreshHistoryBtn").addEventListener("click", loadHistory);
   </script>
 </body>
 </html>
