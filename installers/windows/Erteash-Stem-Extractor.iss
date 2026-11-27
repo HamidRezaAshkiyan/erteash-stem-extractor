@@ -1,6 +1,6 @@
 ; Inno Setup Script — builds Erteash-Stem-Extractor-Windows-Setup.exe
 #define MyAppName "Erteash Stem Extractor"
-#define MyAppVersion "2.0.0"
+#define MyAppVersion "2.1.0"
 #define MyAppPublisher "Erteash Studio"
 #define MyAppExeName "Launch-Erteash-Stem-Extractor.vbs"
 

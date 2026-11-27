@@ -56,13 +56,21 @@ If you want to give this app to someone without terminal knowledge, use the **on
 > # Output: dist/Erteash-Stem-Extractor-macOS.dmg
 > ```
 
-### Windows (`Erteash-Stem-Extractor-Windows-Setup.exe`)
+### Windows — Offline Installer (No Models) + 3 Modular Model Packs *(Recommended for Offline PCs)*
+1. Download **`Erteash-Stem-Extractor-Windows-Offline-Setup.exe`** from GitHub Releases and install it (includes portable Python 3.12, CPU PyTorch, FFmpeg, and the Desktop UI — **no internet required on first launch**).
+2. Download whichever AI model pack `.zip`(s) you need from the same GitHub Release:
+   - **`erteash-models-pack1-standard-fast.zip`** (~675 MB): Standard Studio (`BS-RoFormer 1297`) + Fast Preview (`UVR-MDX-NET Inst HQ 3`).
+   - **`erteash-models-pack2-ultra-dereverb.zip`** (~1.74 GB): Ultra Ensemble add-on (`Mel-Band RoFormer Kim FT`, pairs with Pack 1) + Vocal De-Reverb (`Mel-Band RoFormer De-Reverb`).
+   - **`erteash-models-pack3-karaoke-4stem.zip`** (~1.18 GB): Karaoke (`Mel-Band RoFormer Karaoke`) + 4-Stem (`Demucs v4 htdemucs_ft`).
+3. Open **Erteash Stem Extractor**, click **Import Model Pack (.zip)** (`وارد کردن بسته مدل`), and select the downloaded `.zip` — or manually extract it into `%LOCALAPPDATA%\ErteashStemExtractor\models\`.
+
+### Windows — Lightweight Online Installer (`Erteash-Stem-Extractor-Windows-Setup.exe`)
 1. Double-click `Erteash-Stem-Extractor-Windows-Setup.exe` and follow the standard Next → Install wizard (adds Start Menu & Desktop shortcuts, no admin privileges required).
 2. Double-click **Erteash Stem Extractor** on the Desktop.
 3. On first launch only, a status window automatically installs portable Python 3.12, FFmpeg, and PyTorch (automatically enabling **NVIDIA CUDA** if an NVIDIA GPU is detected!) and opens the Studio Web UI in your browser.
 
-> **Build BOTH macOS `.dmg` and Windows `Setup.exe` automatically**:
-> Go to **Actions → Build macOS & Windows Installers → Run workflow** on GitHub (or push a tag like `git tag v1.0.0 && git push origin v1.0.0`) to download both installers directly from GitHub Actions / Releases.
+> **Build all installers & model packs automatically**:
+> Go to **Actions → Build macOS & Windows Installers → Run workflow** on GitHub (or push a tag like `git tag v2.1.0 && git push origin v2.1.0`) to build and publish the macOS DMG, Windows Online/Offline installers, and all 3 modular model pack ZIPs on GitHub Releases.
 
 ---
 

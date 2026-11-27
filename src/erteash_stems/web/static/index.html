@@ -206,6 +206,8 @@
       </div>
       <div class="header-actions">
         <div class="badge" id="deviceBadge">Detecting...</div>
+        <button class="secondary" id="importModelHeaderBtn" data-i18n="importModelPack">Import Model Pack (.zip)</button>
+        <input type="file" id="modelPackInput" accept=".zip" class="hidden" />
         <button class="secondary" id="langBtn" title="Switch Persian / English">فارسی</button>
         <button class="secondary" id="diagBtn" data-i18n="copyDiag">Copy Diagnostics</button>
         <button class="secondary" id="quitBtn" data-i18n="quitApp">Quit App</button>
@@ -289,6 +291,11 @@
               <input type="checkbox" id="offlineMode" />
               <span data-i18n="chkOffline">Strict Offline Mode (cached models only)</span>
             </label>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+            <button type="button" class="secondary" id="importModelBtn" data-i18n="importModelPack">Import Model Pack (.zip)</button>
+            <button type="button" class="secondary" id="openModelsFolderBtn" data-i18n="openModelsFolder">Open Models Folder</button>
+            <span id="modelImportStatus" style="color: var(--muted); font-size: 0.82rem;"></span>
           </div>
         </details>
 
@@ -417,6 +424,8 @@
         viewBatch: "Open Batch",
         cachedTag: "Ready offline",
         downloadTag: "Auto-downloads once",
+        importModelPack: "Import Model Pack (.zip)",
+        openModelsFolder: "Open Models Folder",
       },
       fa: {
         appTitle: "جداساز هوشمند ارتعاش استودیو",
@@ -469,6 +478,8 @@
         viewBatch: "مشاهده نتایج",
         cachedTag: "آماده آفلاین",
         downloadTag: "دانلود خودکار بار اول",
+        importModelPack: "وارد کردن بسته مدل (.zip)",
+        openModelsFolder: "باز کردن پوشه مدل‌ها",
       }
     };
 
@@ -588,10 +599,21 @@
       if (appInfo.free_disk_gb > 0 && appInfo.free_disk_gb < 2.0) {
         preflight.push(`Low disk space (${appInfo.free_disk_gb} GB free). At least 2 GB recommended.`);
       }
+      const anyCached = (appInfo.presets || []).some(p => p.cached) ||
+        (appInfo.modes || []).some(m => m.models && m.models.length && m.cached);
+      if (appInfo.offline_mode && !anyCached) {
+        preflight.push(
+          lang === "fa"
+            ? "هنوز هیچ مدل هوش مصنوعی‌ای نصب نشده است. روی «وارد کردن بسته مدل (.zip)» کلیک کنید."
+            : "No AI model packs installed yet. Click 'Import Model Pack (.zip)' to load a downloaded model pack."
+        );
+      }
       const banner = document.getElementById("preflightBanner");
       if (preflight.length) {
         banner.textContent = preflight.join("  ");
         banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
       }
       applyLanguage();
     }
@@ -628,6 +650,84 @@
       const diag = await res.json();
       await navigator.clipboard.writeText(JSON.stringify(diag, null, 2));
       showToast(lang === "fa" ? "اطلاعات سیستم کپی شد" : "Diagnostics copied to clipboard!");
+    });
+
+    // Offline Model Pack Importer (.zip)
+    const modelPackInput = document.getElementById("modelPackInput");
+    const modelImportStatus = document.getElementById("modelImportStatus");
+
+    function setModelImportBusy(busy, msg = "") {
+      ["importModelHeaderBtn", "importModelBtn"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = busy;
+      });
+      if (modelImportStatus) modelImportStatus.textContent = msg;
+    }
+
+    async function handleImportResult(res) {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = data.detail || "Failed to import model pack";
+        showToast(err);
+        setModelImportBusy(false, err);
+        return;
+      }
+      const msg = lang === "fa"
+        ? `${data.count} فایل مدل با موفقیت نصب شد و آماده استفاده آفلاین است!`
+        : `Imported ${data.count} model file(s) — ready for offline use!`;
+      showToast(msg);
+      setModelImportBusy(false, msg);
+      await initApp();
+    }
+
+    async function triggerImportModelPack() {
+      setModelImportBusy(true, lang === "fa" ? "در حال انتخاب فایل بسته مدل..." : "Choosing model pack (.zip)...");
+      try {
+        const pickRes = await fetch("/api/pick-file", { method: "POST" });
+        const picked = await pickRes.json().catch(() => ({}));
+        if (picked && picked.path) {
+          setModelImportBusy(true, lang === "fa" ? "در حال استخراج مدل‌ها (لطفاً صبر کنید)..." : "Extracting model pack (please wait)...");
+          const impRes = await fetch("/api/models/import-path", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ path: picked.path }),
+          });
+          await handleImportResult(impRes);
+          return;
+        }
+        // User cancelled or OS picker unavailable — fall back to browser file picker only on non-mac/win
+        setModelImportBusy(false, "");
+        if (!navigator.userAgent.includes("Windows") && !navigator.userAgent.includes("Mac")) {
+          modelPackInput.value = "";
+          modelPackInput.click();
+        }
+      } catch (_) {
+        setModelImportBusy(false, "");
+        modelPackInput.value = "";
+        modelPackInput.click();
+      }
+    }
+
+    modelPackInput.addEventListener("change", async () => {
+      const file = modelPackInput.files && modelPackInput.files[0];
+      if (!file) return;
+      setModelImportBusy(true, lang === "fa" ? "در حال آپلود و استخراج بسته مدل..." : `Importing ${file.name}...`);
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch("/api/models/import", { method: "POST", body: fd });
+        await handleImportResult(res);
+      } catch (err) {
+        showToast(String(err));
+        setModelImportBusy(false, "");
+      }
+    });
+
+    document.getElementById("importModelHeaderBtn").addEventListener("click", triggerImportModelPack);
+    document.getElementById("importModelBtn").addEventListener("click", triggerImportModelPack);
+    document.getElementById("openModelsFolderBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/open-models-folder", { method: "POST" });
+      if (!res.ok) showToast(lang === "fa" ? "خطا در باز کردن پوشه مدل‌ها" : "Could not open models folder");
     });
 
     document.getElementById("quitBtn").addEventListener("click", async () => {

@@ -11,6 +11,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -876,6 +877,156 @@ async def open_folder(payload: dict[str, Any] = Body(...)) -> dict[str, str]:
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Could not open folder: {exc}")
     return {"status": "opened", "path": str(target)}
+
+
+_ALLOWED_MODEL_PACK_EXTENSIONS: frozenset[str] = frozenset(
+    {".ckpt", ".onnx", ".th", ".pth", ".safetensors", ".yaml", ".yml", ".json"}
+)
+
+
+def _extract_model_pack_zip(zip_path: Path, dest_dir: Path) -> list[str]:
+    """Safely extract allowed AI model files from a downloaded model pack ZIP into `dest_dir`."""
+    if not zip_path.exists() or not zip_path.is_file():
+        raise HTTPException(status_code=404, detail=f"Model pack file not found: {zip_path}")
+
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    extracted: list[str] = []
+
+    try:
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                raw_name = info.filename.replace("\\", "/")
+                parts = [p for p in raw_name.split("/") if p]
+                if not parts or raw_name.startswith("/") or ".." in parts:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Unsafe path detected inside ZIP archive: {info.filename}",
+                    )
+                if any(p == "__MACOSX" or p.startswith("._") for p in parts):
+                    continue
+                filename = parts[-1]
+                if filename.startswith("."):
+                    continue
+                if Path(filename).suffix.lower() not in _ALLOWED_MODEL_PACK_EXTENSIONS:
+                    continue
+
+                target = dest_dir / filename
+                tmp_target = dest_dir / f".{filename}.importing"
+                try:
+                    with zf.open(info, "r") as src, tmp_target.open("wb") as dst:
+                        shutil.copyfileobj(src, dst, length=4 * 1024 * 1024)
+                    tmp_target.replace(target)
+                    extracted.append(filename)
+                except Exception:
+                    tmp_target.unlink(missing_ok=True)
+                    raise
+    except zipfile.BadZipFile as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid ZIP archive: {exc}") from exc
+
+    if not extracted:
+        raise HTTPException(
+            status_code=400,
+            detail="No valid AI model files (.ckpt, .onnx, .yaml, .th, .json) were found in this ZIP.",
+        )
+
+    return sorted(set(extracted))
+
+
+@app.post("/api/pick-file")
+async def pick_file() -> dict[str, Optional[str]]:
+    """Open a native OS file picker for selecting a model pack .zip without browser upload overhead."""
+    system = platform.system()
+    try:
+        if system == "Darwin":
+            res = subprocess.run(
+                [
+                    "osascript",
+                    "-e",
+                    'POSIX path of (choose file of type {"zip"} with prompt "Select an Erteash Model Pack (.zip)")',
+                ],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                return {"path": res.stdout.strip()}
+            return {"path": None}
+
+        if system == "Windows":
+            ps_script = (
+                "Add-Type -AssemblyName System.Windows.Forms; "
+                "$d = New-Object System.Windows.Forms.OpenFileDialog; "
+                "$d.Title = 'Select an Erteash Model Pack (.zip)'; "
+                "$d.Filter = 'Model Pack ZIP (*.zip)|*.zip|All files (*.*)|*.*'; "
+                "if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }"
+            )
+            res = subprocess.run(
+                ["powershell", "-NoProfile", "-STA", "-Command", ps_script],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                return {"path": res.stdout.strip()}
+            return {"path": None}
+    except Exception:
+        return {"path": None}
+    return {"path": None}
+
+
+@app.post("/api/models/import-path")
+async def import_model_pack_path(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Import an offline AI model pack directly from a local .zip path."""
+    raw = str(payload.get("path", "")).strip()
+    if not raw:
+        raise HTTPException(status_code=400, detail="Missing 'path'")
+    zip_path = Path(raw).expanduser().resolve()
+    cache_dir = default_model_cache_dir()
+    imported = await asyncio.to_thread(_extract_model_pack_zip, zip_path, cache_dir)
+    return {
+        "status": "ok",
+        "imported_files": imported,
+        "count": len(imported),
+        "model_cache_dir": str(cache_dir),
+    }
+
+
+@app.post("/api/models/import")
+async def import_model_pack_upload(file: UploadFile = File(...)) -> dict[str, Any]:
+    """Import an offline AI model pack from an uploaded .zip file (streamed in chunks)."""
+    if not file.filename or not file.filename.lower().endswith(".zip"):
+        raise HTTPException(status_code=400, detail="Please select a valid .zip model pack file.")
+
+    cache_dir = default_model_cache_dir()
+    tmp_fd, tmp_name = tempfile.mkstemp(prefix="erteash_model_pack_", suffix=".zip")
+    os.close(tmp_fd)
+    tmp_path = Path(tmp_name)
+    try:
+        with tmp_path.open("wb") as out:
+            while True:
+                chunk = await file.read(4 * 1024 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+        imported = await asyncio.to_thread(_extract_model_pack_zip, tmp_path, cache_dir)
+        return {
+            "status": "ok",
+            "imported_files": imported,
+            "count": len(imported),
+            "model_cache_dir": str(cache_dir),
+        }
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+@app.post("/api/open-models-folder")
+async def open_models_folder() -> dict[str, str]:
+    """Open the local AI models cache folder in Finder / Explorer."""
+    target = default_model_cache_dir()
+    target.mkdir(parents=True, exist_ok=True)
+    return await open_folder({"path": str(target)})
 
 
 @app.post("/api/shutdown")

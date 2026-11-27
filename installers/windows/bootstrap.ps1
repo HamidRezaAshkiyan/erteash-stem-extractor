@@ -1,4 +1,8 @@
 ﻿# Erteash Stem Extractor — Zero-Terminal Windows Bootstrapper & Launcher
+# Supports BOTH:
+#   1. Offline Installer (bundled portable runtime\python.exe + bin\ffmpeg.exe — zero network, instant launch)
+#   2. Online Installer (auto-provisions uv, Python 3.12, FFmpeg, and CUDA/CPU PyTorch on first launch)
+# Compatible with built-in Windows PowerShell 5.1 and PowerShell 7+.
 $ErrorActionPreference = "Stop"
 
 $ScriptDir   = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -7,20 +11,32 @@ if (-not (Test-Path (Join-Path $AppSource "pyproject.toml"))) {
     $AppSource = Split-Path -Parent (Split-Path -Parent $ScriptDir)
 }
 
-$AppData     = Join-Path $env:LOCALAPPDATA "ErteashStemExtractor"
-$BinDir      = Join-Path $AppData "bin"
-$ModelsDir   = Join-Path $AppData "models"
-$VenvDir     = Join-Path $AppData ".venv"
-$LogFile     = Join-Path $AppData "launcher.log"
-$OfflineDir  = Join-Path $ScriptDir "offline"
-$Port        = 8765
-$Url         = "http://127.0.0.1:$Port"
+$AppData       = Join-Path $env:LOCALAPPDATA "ErteashStemExtractor"
+$BinDir        = Join-Path $AppData "bin"
+$ModelsDir     = Join-Path $AppData "models"
+$VenvDir       = Join-Path $AppData ".venv"
+$LogFile       = Join-Path $AppData "launcher.log"
+$OfflineDir    = Join-Path $ScriptDir "offline"
+$BundledBin    = Join-Path $ScriptDir "bin"
+$BundledPython = Join-Path $ScriptDir "runtime\python.exe"
+$IsOfflinePkg  = Test-Path $BundledPython
+$Port          = 8765
+$Url           = "http://127.0.0.1:$Port"
 
 New-Item -ItemType Directory -Force -Path $AppData, $BinDir, $ModelsDir | Out-Null
-$env:PATH = "$BinDir;$env:PATH"
-$env:ERTEASH_MODEL_DIR = $ModelsDir
 
-# Copy bundled offline ffmpeg / AI models if shipped with an Offline Installer
+$pathParts = @()
+if (Test-Path $BundledBin) { $pathParts += $BundledBin }
+$pathParts += $BinDir
+$pathParts += $env:PATH
+$env:PATH = ($pathParts -join ";")
+$env:ERTEASH_MODEL_DIR = $ModelsDir
+$env:PYTHONUTF8 = "1"
+if ($IsOfflinePkg -and [string]::IsNullOrWhiteSpace($env:ERTEASH_OFFLINE)) {
+    $env:ERTEASH_OFFLINE = "1"
+}
+
+# Copy bundled offline ffmpeg / model registry / AI models if shipped with an Offline Installer
 if (Test-Path (Join-Path $OfflineDir "bin")) {
     Get-ChildItem -Path (Join-Path $OfflineDir "bin") -File | ForEach-Object {
         $dst = Join-Path $BinDir $_.Name
@@ -34,14 +50,6 @@ if (Test-Path (Join-Path $OfflineDir "models")) {
     }
 }
 
-# Prevent duplicate overlapping launches via named Mutex
-$createdNew = $false
-$mutex = New-Object System.Threading.Mutex($true, "Global\ErteashStemExtractorSetup", [ref]$createdNew)
-if (-not $createdNew) {
-    if (Test-ServerAlive) { Start-Process $Url }
-    exit 0
-}
-
 function Test-ServerAlive {
     try {
         $null = Invoke-RestMethod -Uri "$Url/api/info" -TimeoutSec 2
@@ -49,6 +57,14 @@ function Test-ServerAlive {
     } catch {
         return $false
     }
+}
+
+# Prevent duplicate overlapping launches via named Mutex
+$createdNew = $false
+$mutex = New-Object System.Threading.Mutex($true, "Global\ErteashStemExtractorSetup", [ref]$createdNew)
+if (-not $createdNew) {
+    if (Test-ServerAlive) { Start-Process $Url }
+    exit 0
 }
 
 # 1. If already running, open the Studio Web UI immediately
@@ -94,8 +110,8 @@ function Show-StatusWindow {
 
 $ErteashExe = Join-Path $VenvDir "Scripts\erteash-stems.exe"
 
-# 2. First-time automatic setup (Python 3.12 + FFmpeg + PyTorch CUDA/CPU)
-if (-not (Test-Path $ErteashExe)) {
+# 2. First-time automatic setup (ONLY for online installer when no bundled runtime is present)
+if (-not $IsOfflinePkg -and -not (Test-Path $ErteashExe)) {
     $ui = Show-StatusWindow -Title "Erteash Stem Extractor — First-Time Setup" `
                             -InitialText "Setting up Erteash Stem Extractor (~2-5 minutes on first run)..."
     try {
@@ -165,25 +181,38 @@ if (-not (Test-Path $ErteashExe)) {
 
 # 3. Launch in Native Desktop Window if pywebview is available, else browser
 Set-Location $AppData
-$venvPython = Join-Path $VenvDir "Scripts\python.exe"
+$LaunchPython = if ($IsOfflinePkg) { $BundledPython } else { Join-Path $VenvDir "Scripts\python.exe" }
 $hasWebview = $false
 try {
-    & $venvPython -c "import webview" 2>$null
+    & $LaunchPython -c "import webview" 2>$null
     if ($LASTEXITCODE -eq 0) { $hasWebview = $true }
 } catch {}
 
-if ($hasWebview) {
-    Start-Process -FilePath $ErteashExe `
-                  -ArgumentList "ui", "--host", "127.0.0.1", "--port", "$Port", "--native" `
+if ($IsOfflinePkg) {
+    if ($hasWebview) {
+        Start-Process -FilePath $BundledPython `
+                      -ArgumentList "-m", "erteash_stems", "ui", "--host", "127.0.0.1", "--port", "$Port", "--native" `
+                      -WorkingDirectory $AppData `
+                      -WindowStyle Hidden
+        exit 0
+    }
+    Start-Process -FilePath $BundledPython `
+                  -ArgumentList "-m", "erteash_stems", "ui", "--host", "127.0.0.1", "--port", "$Port", "--no-open" `
                   -WorkingDirectory $AppData `
                   -WindowStyle Hidden
-    exit 0
+} else {
+    if ($hasWebview) {
+        Start-Process -FilePath $ErteashExe `
+                      -ArgumentList "ui", "--host", "127.0.0.1", "--port", "$Port", "--native" `
+                      -WorkingDirectory $AppData `
+                      -WindowStyle Hidden
+        exit 0
+    }
+    Start-Process -FilePath $ErteashExe `
+                  -ArgumentList "ui", "--host", "127.0.0.1", "--port", "$Port", "--no-open" `
+                  -WorkingDirectory $AppData `
+                  -WindowStyle Hidden
 }
-
-Start-Process -FilePath $ErteashExe `
-              -ArgumentList "ui", "--host", "127.0.0.1", "--port", "$Port", "--no-open" `
-              -WorkingDirectory $AppData `
-              -WindowStyle Hidden
 
 # 4. Wait for server readiness and open browser
 for ($i = 0; $i -lt 60; $i++) {

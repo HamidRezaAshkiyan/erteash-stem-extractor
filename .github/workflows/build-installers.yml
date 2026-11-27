@@ -33,7 +33,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Compile Windows Setup.exe with Inno Setup
+      - name: Compile Windows Online Setup.exe with Inno Setup
         shell: pwsh
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
@@ -41,23 +41,86 @@ jobs:
             choco install innosetup -y --no-progress
           }
           & $iscc "installers\windows\Erteash-Stem-Extractor.iss"
-      - name: Upload Windows Setup.exe artifact
+      - name: Upload Windows Online Setup.exe artifact
         uses: actions/upload-artifact@v4
         with:
           name: Erteash-Stem-Extractor-Windows
           path: dist/Erteash-Stem-Extractor-Windows-Setup.exe
 
+  build-windows-offline:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build 100% Offline Windows Installer (Zero Models)
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File "installers\windows\build_offline_windows.ps1"
+      - name: Upload Windows Offline Setup.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Erteash-Stem-Extractor-Windows-Offline
+          path: dist/Erteash-Stem-Extractor-Windows-Offline-Setup.exe
+
+  build-model-packs:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pack: [pack1, pack2, pack3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install lightweight CPU dependencies for model downloading
+        run: |
+          pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir .
+      - name: Download & package model ${{ matrix.pack }}
+        run: python scripts/build_model_packs.py --pack "${{ matrix.pack }}" --output-dir dist/model-packs
+      - name: Upload model pack artifact (${{ matrix.pack }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: erteash-models-${{ matrix.pack }}
+          path: dist/model-packs/*.zip
+          compression-level: 0
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-macos, build-windows]
+    needs: [build-macos, build-windows, build-windows-offline, build-model-packs]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-      - name: Create GitHub Release with Installers
+      - name: List release assets
+        run: find artifacts -type f -exec ls -lh {} +
+      - name: Create GitHub Release with Installers & Modular Model Packs
         uses: softprops/action-gh-release@v2
         with:
+          body: |
+            ## Erteash Stem Extractor — Offline Windows Installer & Modular Model Packs
+
+            ### 1. Choose Your App Installer
+            - **Windows (100% Offline, No Models Included — Recommended for Offline PCs):** `Erteash-Stem-Extractor-Windows-Offline-Setup.exe`
+              Includes portable Python 3.12, CPU PyTorch, FFmpeg, and the Studio Desktop UI — installs & launches instantly with **zero internet connection**.
+            - **Windows (Lightweight Online Installer — Auto-enables NVIDIA CUDA):** `Erteash-Stem-Extractor-Windows-Setup.exe`
+            - **macOS:** `Erteash-Stem-Extractor-macOS.dmg`
+
+            ### 2. Download Only the AI Model Pack(s) You Need
+            | Model Pack ZIP | Included Models | Approx. Size |
+            | :--- | :--- | :--- |
+            | `erteash-models-pack1-standard-fast.zip` | **Standard Studio** (`BS-RoFormer 1297`) + **Fast Preview** (`UVR-MDX-NET Inst HQ 3`) | ~675 MB |
+            | `erteash-models-pack2-ultra-dereverb.zip` | **Ultra Ensemble Add-on** (`Mel-Band RoFormer Kim FT`) + **Vocal De-Reverb** (`19.17 dB SDR`) | ~1.74 GB |
+            | `erteash-models-pack3-karaoke-4stem.zip` | **Karaoke** (`Mel-Band RoFormer Karaoke`) + **4-Stem** (`Demucs v4 htdemucs_ft`) | ~1.18 GB |
+
+            > **How to load a Model Pack (1-Click):**
+            > 1. Open **Erteash Stem Extractor**.
+            > 2. Click **Import Model Pack (.zip)** (`وارد کردن بسته مدل`) and choose any downloaded `.zip` file.
+            > 3. *(Optional manual method)* Extract the `.zip` files directly into `%LOCALAPPDATA%\ErteashStemExtractor\models\`.
           files: |
             artifacts/Erteash-Stem-Extractor-macOS/Erteash-Stem-Extractor-macOS.dmg
             artifacts/Erteash-Stem-Extractor-Windows/Erteash-Stem-Extractor-Windows-Setup.exe
+            artifacts/Erteash-Stem-Extractor-Windows-Offline/Erteash-Stem-Extractor-Windows-Offline-Setup.exe
+            artifacts/erteash-models-pack1/*.zip
+            artifacts/erteash-models-pack2/*.zip
+            artifacts/erteash-models-pack3/*.zip
