@@ -53,6 +53,7 @@ $pyRoot = $pyExeFound.Directory.FullName
 
 Write-Host "==> Copying relocatable Python runtime from $pyRoot to $RuntimeDir..."
 Copy-Item -Path $pyRoot -Destination $RuntimeDir -Recurse -Force
+Get-ChildItem -Path $RuntimeDir -Recurse -Filter "EXTERNALLY-MANAGED" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 $RuntimePython = Join-Path $RuntimeDir "python.exe"
 
 # 3. Copy lightweight application source
@@ -62,13 +63,13 @@ Copy-Item -Path (Join-Path $RootDir "src") -Destination (Join-Path $AppDir "src"
 
 # 4. Install CPU PyTorch + package + desktop dependencies into the relocatable runtime
 Write-Host "==> Installing CPU PyTorch & torchaudio..."
-& $uvExe pip install --system --python $RuntimePython --no-cache `
+& $uvExe pip install --system --break-system-packages --python $RuntimePython --no-cache `
     "torch>=2.2.0" "torchaudio>=2.2.0" `
     --index-url https://download.pytorch.org/whl/cpu
 if ($LASTEXITCODE -ne 0) { throw "PyTorch CPU installation failed with exit code $LASTEXITCODE" }
 
 Write-Host "==> Installing erteash-stem-extractor[desktop]..."
-& $uvExe pip install --system --python $RuntimePython --no-cache "$($RootDir)[desktop]"
+& $uvExe pip install --system --break-system-packages --python $RuntimePython --no-cache "$($RootDir)[desktop]"
 if ($LASTEXITCODE -ne 0) { throw "erteash-stem-extractor installation failed with exit code $LASTEXITCODE" }
 
 # 5. Bundle portable FFmpeg & FFprobe
@@ -88,8 +89,14 @@ if (-not (Test-Path (Join-Path $BinDir "ffmpeg.exe")) -or -not (Test-Path (Join-
 
 # 6. Pre-seed audio-separator's download_checks.json (~28 KB, ZERO model weights) for 100% offline model loading
 Write-Host "==> Seeding audio-separator model registry JSON (zero model weights)..."
-& $RuntimePython -c "import logging; from audio_separator.separator import Separator; Separator(log_level=logging.WARNING, model_file_dir=r'$OfflineMod', output_dir=r'$OfflineMod').list_supported_model_files()"
-if ($LASTEXITCODE -ne 0) { throw "Failed to seed download_checks.json" }
+$origPathForSeed = $env:PATH
+try {
+    $env:PATH = "$BinDir;$env:PATH"
+    & $RuntimePython -c "import logging; from audio_separator.separator import Separator; Separator(log_level=logging.WARNING, model_file_dir=r'$OfflineMod', output_dir=r'$OfflineMod').list_supported_model_files()"
+    if ($LASTEXITCODE -ne 0) { throw "Failed to seed download_checks.json" }
+} finally {
+    $env:PATH = $origPathForSeed
+}
 
 # 7. Prune non-essential caches/tests inside runtime to keep installer compact
 Write-Host "==> Pruning __pycache__ and test directories inside staged runtime..."
