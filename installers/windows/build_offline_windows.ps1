@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 
 $RootDir    = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $DistDir    = Join-Path $RootDir "dist"
-$StagingDir = Join-Path $DistDir "windows_offline_staging"
+$StagingDir = if ($env:GITHUB_WORKSPACE) { "C:\erteash_stg" } else { Join-Path $DistDir "w_stg" }
 $RuntimeDir = Join-Path $StagingDir "runtime"
 $BinDir     = Join-Path $StagingDir "bin"
 $AppDir     = Join-Path $StagingDir "app"
@@ -110,6 +110,11 @@ $pruneDirs = @(
 foreach ($d in $pruneDirs) {
     if (Test-Path $d) { Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue }
 }
+# Prune deeply nested third-party license trees inside *.dist-info to avoid Windows 260-char MAX_PATH limits in Inno Setup
+Get-ChildItem -Path (Join-Path $RuntimeDir "Lib\site-packages") -Directory -Filter "*.dist-info" -ErrorAction SilentlyContinue | ForEach-Object {
+    $tp = Join-Path $_.FullName "licenses\third_party"
+    if (Test-Path $tp) { Remove-Item -Recurse -Force $tp -ErrorAction SilentlyContinue }
+}
 
 # 8. Smoke-test the staged runtime in strict offline mode
 Write-Host "==> Smoke-testing staged offline runtime (ERTEASH_OFFLINE=1)..."
@@ -143,7 +148,7 @@ if (-not (Test-Path $iscc)) {
 }
 
 Write-Host "==> Compiling Erteash-Stem-Extractor-Windows-Offline-Setup.exe..."
-& $iscc (Join-Path $PSScriptRoot "Erteash-Stem-Extractor-Offline.iss")
+& $iscc "/DStagingDir=$StagingDir" (Join-Path $PSScriptRoot "Erteash-Stem-Extractor-Offline.iss")
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
 $OutExe = Join-Path $DistDir "Erteash-Stem-Extractor-Windows-Offline-Setup.exe"

@@ -3,7 +3,9 @@
 #define MyAppVersion "2.1.0"
 #define MyAppPublisher "Erteash Studio"
 #define MyAppExeName "Launch-Erteash-Stem-Extractor.vbs"
+#ifndef StagingDir
 #define StagingDir "..\..\dist\windows_offline_staging"
+#endif
 
 [Setup]
 AppId={{8E92D9A1-4F7E-4D1B-B6B0-914A7A0B3E11}
