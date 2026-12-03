@@ -260,8 +260,44 @@
         </div>
 
         <details class="advanced" id="advancedDrawer">
-          <summary data-i18n="advancedTitle">Advanced Studio Settings (Format, De-Reverb, Loudness, Offline &amp; Proxy)</summary>
+          <summary data-i18n="advancedTitle">Advanced Studio Settings (GPU, Format, De-Reverb, Loudness, Offline &amp; Proxy)</summary>
           <div class="grid" style="margin-top:8px;">
+            <label class="field">
+              <span data-i18n="deviceLabel">Compute Hardware (GPU / CPU)</span>
+              <select id="deviceSelect">
+                <option value="auto" selected>Auto (Best GPU → CPU)</option>
+                <option value="cuda">NVIDIA CUDA (GPU)</option>
+                <option value="mps">Apple Silicon MPS (GPU)</option>
+                <option value="directml">DirectML (Windows AMD/Intel GPU)</option>
+                <option value="cpu">CPU Only</option>
+              </select>
+              <div class="pro-hint" id="gpuProHint"></div>
+            </label>
+            <label class="field">
+              <span data-i18n="fp16Label">GPU Precision (FP16 / Half-Precision)</span>
+              <select id="fp16Select">
+                <option value="auto" selected>Auto (FP16 on CUDA, FP32 elsewhere)</option>
+                <option value="true">On — FP16 (Faster &amp; Less VRAM)</option>
+                <option value="false">Off — Full FP32</option>
+              </select>
+            </label>
+            <label class="field">
+              <span data-i18n="batchSizeLabel">GPU Batch Size</span>
+              <select id="batchSizeSelect">
+                <option value="1" selected>1 (Safe Default / Low VRAM)</option>
+                <option value="2">2 (Faster — 8 GB+ GPU)</option>
+                <option value="4">4 (Fastest — 12 GB+ GPU)</option>
+                <option value="8">8 (Ultra — 24 GB+ GPU)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span data-i18n="segmentSizeLabel">Segment Size (VRAM Window)</span>
+              <select id="segmentSizeSelect">
+                <option value="128">128 (Low VRAM — 4–6 GB GPU)</option>
+                <option value="256" selected>256 (Standard Studio)</option>
+                <option value="512">512 (High VRAM — Wider Context)</option>
+              </select>
+            </label>
             <label class="field">
               <span data-i18n="formatLabel">Output Audio Format</span>
               <select id="outputFormat">
@@ -388,7 +424,11 @@
         modeLabel: "Separation Mode",
         qualityLabel: "Quality Preset",
         browse: "Browse…",
-        advancedTitle: "Advanced Studio Settings (Format, De-Reverb, Loudness, Offline & Proxy)",
+        advancedTitle: "Advanced Studio Settings (GPU, Format, De-Reverb, Loudness, Offline & Proxy)",
+        deviceLabel: "Compute Hardware (GPU / CPU)",
+        fp16Label: "GPU Precision (FP16 / Half-Precision)",
+        batchSizeLabel: "GPU Batch Size",
+        segmentSizeLabel: "Segment Size (VRAM Window)",
         formatLabel: "Output Audio Format",
         proxyLabel: "Network Proxy URL (optional — for model downloads)",
         chkDereverb: "Vocal De-Reverb / Dry Cleanup",
@@ -442,7 +482,11 @@
         modeLabel: "حالت جداسازی",
         qualityLabel: "کیفیت پردازش",
         browse: "انتخاب پوشه…",
-        advancedTitle: "تنظیمات پیشرفته (فرمت، حذف ریورب، نرمال‌سازی صدا، حالت آفلاین و پروکسی)",
+        advancedTitle: "تنظیمات پیشرفته (کارت گرافیک GPU، فرمت، حذف ریورب، نرمال‌سازی، آفلاین و پروکسی)",
+        deviceLabel: "سخت‌افزار پردازش (GPU / CPU)",
+        fp16Label: "دقت پردازش گرافیکی (FP16)",
+        batchSizeLabel: "اندازه دسته پردازش GPU (Batch Size)",
+        segmentSizeLabel: "پنجره حافظه گرافیکی (Segment Size)",
         formatLabel: "فرمت فایل خروجی",
         proxyLabel: "آدرس پروکسی (اختیاری — برای دانلود مدل)",
         chkDereverb: "حذف ریورب و اکو از صدای خواننده (De-Reverb)",
@@ -588,14 +632,34 @@
     async function initApp() {
       const res = await fetch("/api/info");
       appInfo = await res.json();
+      const hw = appInfo.hardware || {};
+      const gpuLabel = hw.gpu_available
+        ? `GPU: ${hw.gpu_name || appInfo.device.toUpperCase()}${hw.vram_gb ? ` (${hw.vram_gb} GB)` : ""}`
+        : appInfo.device.toUpperCase();
       document.getElementById("deviceBadge").textContent =
-        `v${appInfo.version} · ${appInfo.device.toUpperCase()}${appInfo.offline_mode ? " · OFFLINE" : ""}`;
+        `v${appInfo.version} · ${gpuLabel}${appInfo.offline_mode ? " · OFFLINE" : ""}`;
+      const gpuHint = document.getElementById("gpuProHint");
+      if (gpuHint) {
+        const ortTag = hw.onnx_gpu_available ? "ONNX GPU: Ready" : "ONNX: CPU";
+        gpuHint.textContent = hw.gpu_available
+          ? `Active: ${gpuLabel} · ${ortTag}`
+          : `Active: CPU only · ${ortTag}`;
+      }
+      if (hw.recommended_batch_size && document.getElementById("batchSizeSelect")) {
+        document.getElementById("batchSizeSelect").value = String(hw.recommended_batch_size);
+      }
+      if (hw.recommended_segment_size && document.getElementById("segmentSizeSelect")) {
+        document.getElementById("segmentSizeSelect").value = String(hw.recommended_segment_size);
+      }
       document.getElementById("outputDir").value = appInfo.default_output_dir || "";
       document.getElementById("watchOutbox").value = appInfo.default_output_dir || "";
       document.getElementById("offlineMode").checked = Boolean(appInfo.offline_mode);
 
       const preflight = [];
       if (!appInfo.ffmpeg_ok) preflight.push("FFmpeg not detected — audio decoding may fail.");
+      if (Array.isArray(hw.warnings) && hw.warnings.length) {
+        hw.warnings.forEach(w => preflight.push(w));
+      }
       if (appInfo.free_disk_gb > 0 && appInfo.free_disk_gb < 2.0) {
         preflight.push(`Low disk space (${appInfo.free_disk_gb} GB free). At least 2 GB recommended.`);
       }
@@ -778,6 +842,10 @@
       fd.append("skip_existing", document.getElementById("skipExisting").checked);
       fd.append("offline_mode", document.getElementById("offlineMode").checked);
       fd.append("proxy_url", document.getElementById("proxyUrl").value);
+      fd.append("device", document.getElementById("deviceSelect").value);
+      fd.append("use_fp16", document.getElementById("fp16Select").value);
+      fd.append("batch_size", document.getElementById("batchSizeSelect").value);
+      fd.append("segment_size", document.getElementById("segmentSizeSelect").value);
 
       startBtn.disabled = true;
       try {
@@ -1155,6 +1223,10 @@
           normalize_demos: document.getElementById("normDemos").checked,
           offline_mode: document.getElementById("offlineMode").checked,
           proxy_url: document.getElementById("proxyUrl").value,
+          device: document.getElementById("deviceSelect").value,
+          use_fp16: document.getElementById("fp16Select").value,
+          batch_size: Number(document.getElementById("batchSizeSelect").value || 1),
+          segment_size: Number(document.getElementById("segmentSizeSelect").value || 256),
         }),
       });
       const data = await res.json();

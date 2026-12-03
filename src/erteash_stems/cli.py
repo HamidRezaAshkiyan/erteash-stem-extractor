@@ -28,6 +28,7 @@ from erteash_stems.config import (
     default_model_cache_dir,
     detect_best_device,
     env_offline_mode,
+    inspect_hardware_acceleration,
 )
 from erteash_stems.pipeline import run_batch_extraction
 
@@ -162,9 +163,65 @@ def extract(
         typer.Option(
             "--device",
             case_sensitive=False,
-            help="Compute backend: auto (MPS/CUDA/CPU), mps, cuda, or cpu.",
+            help="Compute backend: auto (CUDA/MPS/DirectML/CPU), cuda, mps, directml, or cpu.",
         ),
     ] = DeviceChoice.AUTO,
+    gpu_id: Annotated[
+        int,
+        typer.Option(
+            "--gpu-id",
+            min=0,
+            help="Target GPU device index on multi-GPU machines (e.g. 0, 1).",
+        ),
+    ] = 0,
+    fp16: Annotated[
+        Optional[bool],
+        typer.Option(
+            "--fp16/--no-fp16",
+            help="Use FP16 half-precision autocast on GPU (default: auto-enabled on CUDA).",
+        ),
+    ] = None,
+    batch_size: Annotated[
+        int,
+        typer.Option(
+            "--batch-size",
+            min=1,
+            max=16,
+            help="Inference batch size (1=safe default; 2-4=faster on 8GB+ GPUs).",
+        ),
+    ] = 1,
+    segment_size: Annotated[
+        int,
+        typer.Option(
+            "--segment-size",
+            min=32,
+            max=1024,
+            help="MDX/MDXC window size (128=low VRAM, 256=standard, 512=high VRAM).",
+        ),
+    ] = 256,
+    overlap: Annotated[
+        int,
+        typer.Option(
+            "--overlap",
+            min=2,
+            max=16,
+            help="MDXC chunk overlap passes (higher = smoother transitions, slower).",
+        ),
+    ] = 8,
+    chunk_duration: Annotated[
+        Optional[float],
+        typer.Option(
+            "--chunk-duration",
+            help="Optional audio chunk duration in seconds to cap VRAM on long tracks.",
+        ),
+    ] = None,
+    torch_compile: Annotated[
+        bool,
+        typer.Option(
+            "--torch-compile/--no-torch-compile",
+            help="Enable experimental PyTorch 2.x torch.compile acceleration on CUDA.",
+        ),
+    ] = False,
     model_dir: Annotated[
         Optional[Path],
         typer.Option(
@@ -227,6 +284,13 @@ def extract(
         recursive=recursive,
         ascii_slugs=ascii_slugs,
         device=device,
+        gpu_id=gpu_id,
+        use_fp16=fp16,
+        batch_size=batch_size,
+        segment_size=segment_size,
+        overlap=overlap,
+        chunk_duration=chunk_duration,
+        torch_compile=torch_compile,
         model_dir=model_dir or default_model_cache_dir(),
         normalize_demo_lufs=-14.0 if normalize_demos else None,
         trim_silence=trim_silence,
@@ -354,19 +418,31 @@ def doctor() -> None:
         f"{ffmpeg_bin or 'not found'}",
     )
 
-    try:
-        import torch
-
-        dev = detect_best_device(DeviceChoice.AUTO)
-        mps_avail = bool(getattr(torch.backends, "mps", None) and torch.backends.mps.is_available())
-        cuda_avail = torch.cuda.is_available()
+    hw = inspect_hardware_acceleration()
+    if hw.torch_version:
+        cuda_str = f"CUDA={hw.cuda_available}" + (f" ({hw.cuda_version})" if hw.cuda_version else "")
         table.add_row(
             "PyTorch",
             "[green]OK[/green]",
-            f"v{torch.__version__} | active={dev} (MPS={mps_avail}, CUDA={cuda_avail})",
+            f"v{hw.torch_version} | active={hw.active_device} ({cuda_str}, MPS={hw.mps_available}, DirectML={hw.directml_available})",
         )
-    except Exception as exc:
-        table.add_row("PyTorch", "[red]ERROR[/red]", str(exc))
+    else:
+        table.add_row("PyTorch", "[red]ERROR[/red]", "PyTorch could not be imported")
+
+    if hw.gpus:
+        gpu_lines = [
+            f"[{g.index}] {g.name}" + (f" ({g.vram_gb:.1f} GB VRAM)" if g.vram_gb else "")
+            for g in hw.gpus
+        ]
+        table.add_row("GPU Accelerator", "[green]GPU READY[/green]", "\n".join(gpu_lines))
+    else:
+        table.add_row("GPU Accelerator", "[yellow]CPU ONLY[/yellow]", "No CUDA, Apple MPS, or DirectML GPU active")
+
+    if hw.onnx_providers:
+        ort_status = "[green]GPU[/green]" if hw.onnx_gpu_available else "[yellow]CPU[/yellow]"
+        table.add_row("ONNX Runtime", ort_status, ", ".join(hw.onnx_providers))
+    else:
+        table.add_row("ONNX Runtime", "[yellow]WARN[/yellow]", "onnxruntime not detected")
 
     try:
         import audio_separator
@@ -384,6 +460,8 @@ def doctor() -> None:
     )
 
     console.print(table)
+    for warn in hw.warnings:
+        console.print(f"[yellow]⚠ {warn}[/yellow]")
 
 
 @app.command()
@@ -424,6 +502,18 @@ def watch(
         bool,
         typer.Option("-r", "--recursive", help="Watch subfolders recursively."),
     ] = False,
+    device: Annotated[
+        DeviceChoice,
+        typer.Option(
+            "--device",
+            case_sensitive=False,
+            help="Compute backend: auto, cuda, mps, directml, or cpu.",
+        ),
+    ] = DeviceChoice.AUTO,
+    gpu_id: Annotated[
+        int,
+        typer.Option("--gpu-id", min=0, help="Target GPU index on multi-GPU machines."),
+    ] = 0,
     offline: Annotated[
         bool,
         typer.Option("--offline", help="Strict offline mode (cached models only)."),
@@ -441,6 +531,8 @@ def watch(
         dereverb_vocals=dereverb,
         output_format=fmt,
         recursive=recursive,
+        device=device,
+        gpu_id=gpu_id,
         offline_mode=offline or env_offline_mode(),
         model_dir=default_model_cache_dir(),
     )

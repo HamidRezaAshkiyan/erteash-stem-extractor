@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+import platform
+import shutil
+from dataclasses import asdict, dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 
 class QualityPreset(str, Enum):
@@ -39,6 +41,7 @@ class DeviceChoice(str, Enum):
     AUTO = "auto"
     MPS = "mps"
     CUDA = "cuda"
+    DIRECTML = "directml"
     CPU = "cpu"
 
 
@@ -175,8 +178,54 @@ def env_offline_mode() -> bool:
     return os.environ.get("ERTEASH_OFFLINE", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+@dataclass(frozen=True)
+class GpuDeviceInfo:
+    """Describes one detected GPU accelerator."""
+
+    index: int
+    name: str
+    backend: str  # "cuda" | "mps" | "directml"
+    vram_gb: Optional[float] = None
+
+
+@dataclass(frozen=True)
+class HardwareAccelerationInfo:
+    """Detailed GPU / accelerator diagnostics for CLI, doctor, and Studio Web UI."""
+
+    active_device: str  # "cuda" | "mps" | "directml" | "cpu"
+    gpu_available: bool
+    gpu_name: Optional[str]
+    vram_gb: Optional[float]
+    cuda_available: bool
+    cuda_version: Optional[str]
+    mps_available: bool
+    directml_available: bool
+    torch_version: Optional[str]
+    onnx_providers: tuple[str, ...]
+    onnx_gpu_available: bool
+    gpus: tuple[GpuDeviceInfo, ...]
+    available_devices: tuple[str, ...]
+    warnings: tuple[str, ...]
+    recommended_batch_size: int
+    recommended_segment_size: int
+    recommended_fp16: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _is_directml_available() -> bool:
+    """Check whether torch-directml is installed and reports an available GPU."""
+    try:
+        import torch_directml  # type: ignore[import-not-found]
+
+        return bool(torch_directml.is_available())
+    except Exception:
+        return False
+
+
 def detect_best_device(choice: DeviceChoice = DeviceChoice.AUTO) -> str:
-    """Detect best available PyTorch compute device."""
+    """Detect best available compute device (CUDA -> MPS -> DirectML -> CPU)."""
     if choice != DeviceChoice.AUTO:
         return choice.value
     try:
@@ -188,7 +237,157 @@ def detect_best_device(choice: DeviceChoice = DeviceChoice.AUTO) -> str:
             return "mps"
     except Exception:
         pass
+    if _is_directml_available():
+        return "directml"
     return "cpu"
+
+
+def inspect_hardware_acceleration() -> HardwareAccelerationInfo:
+    """Probe PyTorch, CUDA, Apple Silicon MPS, DirectML, and ONNX Runtime providers."""
+    torch_version: Optional[str] = None
+    cuda_available = False
+    cuda_version: Optional[str] = None
+    mps_available = False
+    directml_available = False
+    gpus: list[GpuDeviceInfo] = []
+    warnings: list[str] = []
+
+    try:
+        import torch
+
+        torch_version = getattr(torch, "__version__", None)
+        cuda_version = getattr(torch.version, "cuda", None)
+        cuda_available = bool(torch.cuda.is_available())
+        if cuda_available:
+            count = torch.cuda.device_count()
+            for idx in range(count):
+                try:
+                    props = torch.cuda.get_device_properties(idx)
+                    vram = round(props.total_memory / (1024**3), 2)
+                    gpus.append(
+                        GpuDeviceInfo(
+                            index=idx,
+                            name=props.name,
+                            backend="cuda",
+                            vram_gb=vram,
+                        )
+                    )
+                except Exception:
+                    gpus.append(
+                        GpuDeviceInfo(index=idx, name=f"CUDA GPU {idx}", backend="cuda")
+                    )
+
+        mps_available = bool(
+            getattr(torch.backends, "mps", None) and torch.backends.mps.is_available()
+        )
+        if mps_available and not cuda_available:
+            chip = platform.processor() or platform.machine() or "Apple Silicon"
+            gpus.append(
+                GpuDeviceInfo(
+                    index=0,
+                    name=f"Apple Silicon MPS ({chip})",
+                    backend="mps",
+                    vram_gb=None,
+                )
+            )
+    except Exception:
+        pass
+
+    directml_available = _is_directml_available()
+    if directml_available and not gpus:
+        dml_name = "DirectML GPU"
+        try:
+            import torch_directml  # type: ignore[import-not-found]
+
+            if hasattr(torch_directml, "device_name"):
+                dml_name = str(torch_directml.device_name(0))
+        except Exception:
+            pass
+        gpus.append(GpuDeviceInfo(index=0, name=dml_name, backend="directml"))
+
+    onnx_providers: list[str] = []
+    try:
+        import onnxruntime as ort  # type: ignore[import-untyped]
+
+        onnx_providers = list(ort.get_available_providers())
+    except Exception:
+        pass
+
+    gpu_ort_providers = {
+        "CUDAExecutionProvider",
+        "CoreMLExecutionProvider",
+        "DmlExecutionProvider",
+        "ROCMExecutionProvider",
+    }
+    onnx_gpu_available = any(p in gpu_ort_providers for p in onnx_providers)
+
+    if cuda_available:
+        active = "cuda"
+    elif mps_available:
+        active = "mps"
+    elif directml_available:
+        active = "directml"
+    else:
+        active = "cpu"
+
+    has_nvidia_smi = shutil.which("nvidia-smi") is not None
+    if has_nvidia_smi and not cuda_available:
+        warnings.append(
+            "NVIDIA GPU detected (nvidia-smi found), but PyTorch is CPU-only. "
+            "Re-run setup with GPU support (scripts/setup.sh --gpu or scripts/setup.ps1) to enable CUDA."
+        )
+    if cuda_available and onnx_providers and "CUDAExecutionProvider" not in onnx_providers:
+        warnings.append(
+            "CUDA is active for PyTorch models (BS-RoFormer/Demucs), but ONNX Runtime is CPU-only. "
+            "Install onnxruntime-gpu to also accelerate Fast MDX-NET (.onnx) models."
+        )
+
+    primary_gpu = gpus[0] if gpus else None
+    vram_gb = primary_gpu.vram_gb if primary_gpu else None
+
+    if active == "cuda":
+        rec_fp16 = True
+        if vram_gb is not None and vram_gb >= 12.0:
+            rec_batch, rec_seg = 4, 256
+        elif vram_gb is not None and vram_gb >= 7.5:
+            rec_batch, rec_seg = 2, 256
+        else:
+            rec_batch, rec_seg = 1, 128
+    elif active in ("mps", "directml"):
+        rec_fp16 = False
+        rec_batch, rec_seg = 1, 256
+    else:
+        rec_fp16 = False
+        rec_batch, rec_seg = 1, 256
+
+    available_devices = ["auto"]
+    if cuda_available:
+        available_devices.append("cuda")
+    if mps_available:
+        available_devices.append("mps")
+    if directml_available:
+        available_devices.append("directml")
+    available_devices.append("cpu")
+
+    return HardwareAccelerationInfo(
+        active_device=active,
+        gpu_available=active != "cpu",
+        gpu_name=primary_gpu.name if primary_gpu else None,
+        vram_gb=vram_gb,
+        cuda_available=cuda_available,
+        cuda_version=cuda_version,
+        mps_available=mps_available,
+        directml_available=directml_available,
+        torch_version=torch_version,
+        onnx_providers=tuple(onnx_providers),
+        onnx_gpu_available=onnx_gpu_available,
+        gpus=tuple(gpus),
+        available_devices=tuple(available_devices),
+        warnings=tuple(warnings),
+        recommended_batch_size=rec_batch,
+        recommended_segment_size=rec_seg,
+        recommended_fp16=rec_fp16,
+    )
 
 
 @dataclass
@@ -214,6 +413,14 @@ class ExtractOptions:
     skip_existing: bool = True
     recursive: bool = False
     device: DeviceChoice = DeviceChoice.AUTO
+    gpu_id: int = 0  # Target CUDA GPU index on multi-GPU machines
+    use_fp16: Optional[bool] = None  # None = auto (enabled on CUDA), True/False = override
+    batch_size: int = 1  # Inference batch size (higher = faster on 8GB+ GPUs)
+    segment_size: int = 256  # MDX/MDXC chunk window (128 low VRAM, 256 std, 512 high VRAM)
+    overlap: int = 8  # MDXC overlap passes (higher = smoother boundaries, slower)
+    chunk_duration: Optional[float] = None  # Split long tracks into N-sec chunks to save VRAM
+    torch_compile: bool = False  # Experimental PyTorch 2.x torch.compile on CUDA
+    cpu_fallback_on_oom: bool = True  # Auto-retry on CPU if GPU runs out of VRAM
     model_dir: Path = field(default_factory=default_model_cache_dir)
     offline_mode: bool = field(default_factory=env_offline_mode)
     proxy_url: Optional[str] = None

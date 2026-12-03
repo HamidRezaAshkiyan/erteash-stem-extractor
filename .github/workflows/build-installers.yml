@@ -99,7 +99,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           body: |
-            ## Erteash Stem Extractor — Offline Windows Installer & Modular Model Packs
+            ## Erteash Stem Extractor v2.2.0 — Multi-Backend GPU Acceleration & Studio Controls
+
+            ### What's New in v2.2.0
+            - **Full GPU Acceleration (CUDA, Apple Silicon MPS, Windows DirectML & ONNX GPU):** Explicit compute backend enforcement (`auto`, `cuda`, `mps`, `directml`, `cpu`), multi-GPU index selection (`--gpu-id`), and automatic NVIDIA `onnxruntime-gpu` setup in Windows installer & setup scripts.
+            - **GPU Performance & VRAM Tuning:** Configurable FP16 half-precision (`--fp16`), batch size (`--batch-size`), segment size (`--segment-size`), overlap (`--overlap`), long-track chunking (`--chunk-duration`), and optional `torch.compile`.
+            - **Automatic GPU OOM Recovery:** Safely clears VRAM and falls back to CPU if a track exceeds available GPU memory.
+            - **Studio Web UI & Diagnostics:** Live GPU name/VRAM badge, bilingual (EN/FA) GPU controls under Advanced Settings, and upgraded `erteash-stems doctor` hardware + ONNX provider diagnostics.
 
             ### 1. Choose Your App Installer
             - **Windows (100% Offline, No Models Included — Recommended for Offline PCs):** `Erteash-Stem-Extractor-Windows-Offline-Setup.exe`

@@ -40,6 +40,7 @@ from erteash_stems.config import (
     default_model_cache_dir,
     detect_best_device,
     env_offline_mode,
+    inspect_hardware_acceleration,
 )
 from erteash_stems.manifest import ManifestTrackEntry, write_erteash_manifests
 from erteash_stems.metadata import save_cover_image
@@ -198,9 +199,11 @@ async def index() -> HTMLResponse:
 async def api_info() -> dict[str, Any]:
     cache_dir = default_model_cache_dir()
     exp_dir = default_export_dir()
+    hw = inspect_hardware_acceleration()
     return {
         "version": __version__,
-        "device": detect_best_device(DeviceChoice.AUTO),
+        "device": hw.active_device,
+        "hardware": hw.to_dict(),
         "default_output_dir": str(exp_dir),
         "model_cache_dir": str(cache_dir),
         "offline_mode": env_offline_mode(),
@@ -250,12 +253,14 @@ async def api_diagnostics() -> dict[str, Any]:
     """Return human-readable system diagnostics for troubleshooting / Copy Diagnostics."""
     cache_dir = default_model_cache_dir()
     cached_files = sorted(p.name for p in cache_dir.iterdir() if p.is_file()) if cache_dir.exists() else []
+    hw = inspect_hardware_acceleration()
     return {
         "version": __version__,
         "os": f"{platform.system()} {platform.release()} ({platform.machine()})",
         "python": platform.python_version(),
         "executable": sys.executable,
-        "device": detect_best_device(DeviceChoice.AUTO),
+        "device": hw.active_device,
+        "hardware": hw.to_dict(),
         "ffmpeg": shutil.which("ffmpeg"),
         "ffprobe": shutil.which("ffprobe"),
         "free_disk_gb": _free_disk_gb(default_export_dir()),
@@ -359,6 +364,13 @@ async def create_job(
     offline_mode: bool = Form(default=False),
     proxy_url: str = Form(default=""),
     url_prefix: str = Form(default="/audio"),
+    device: str = Form(default="auto"),
+    gpu_id: int = Form(default=0),
+    use_fp16: str = Form(default="auto"),
+    batch_size: int = Form(default=1),
+    segment_size: int = Form(default=256),
+    overlap: int = Form(default=8),
+    chunk_duration: str = Form(default=""),
 ) -> dict[str, Any]:
     job_id = uuid.uuid4().hex[:10]
     job_base = JOBS_ROOT / job_id
@@ -405,8 +417,26 @@ async def create_job(
         q_enum = QualityPreset(quality.lower())
         m_enum = SeparationMode(mode.lower())
         f_enum = OutputFormat(output_format.lower())
+        d_enum = DeviceChoice(device.lower())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+    fp16_raw = use_fp16.strip().lower()
+    if fp16_raw in ("true", "1", "yes", "on"):
+        parsed_fp16: Optional[bool] = True
+    elif fp16_raw in ("false", "0", "no", "off"):
+        parsed_fp16 = False
+    else:
+        parsed_fp16 = None
+
+    parsed_chunk: Optional[float] = None
+    if chunk_duration.strip():
+        try:
+            val = float(chunk_duration.strip())
+            if val > 0:
+                parsed_chunk = val
+        except ValueError:
+            raise HTTPException(status_code=400, detail="chunk_duration must be a positive number.")
 
     opts = ExtractOptions(
         output_dir=resolved_out,
@@ -421,6 +451,13 @@ async def create_job(
         generate_manifest=generate_manifest,
         recursive=recursive,
         skip_existing=skip_existing,
+        device=d_enum,
+        gpu_id=max(0, int(gpu_id)),
+        use_fp16=parsed_fp16,
+        batch_size=max(1, min(16, int(batch_size))),
+        segment_size=max(32, min(1024, int(segment_size))),
+        overlap=max(2, min(16, int(overlap))),
+        chunk_duration=parsed_chunk,
         offline_mode=offline_mode or env_offline_mode(),
         proxy_url=proxy_url.strip() or None,
         url_prefix=url_prefix.strip() or "/audio",
@@ -773,6 +810,12 @@ async def start_watch(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     q_enum = QualityPreset(str(payload.get("quality", "high")).lower())
     m_enum = SeparationMode(str(payload.get("mode", "vocal_inst")).lower())
     f_enum = OutputFormat(str(payload.get("output_format", "wav")).lower())
+    d_enum = DeviceChoice(str(payload.get("device", "auto")).lower())
+
+    fp16_raw = str(payload.get("use_fp16", "auto")).strip().lower()
+    parsed_fp16: Optional[bool] = (
+        True if fp16_raw in ("true", "1", "yes", "on") else False if fp16_raw in ("false", "0", "no", "off") else None
+    )
 
     opts = ExtractOptions(
         output_dir=outbox,
@@ -783,6 +826,11 @@ async def start_watch(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         generate_demos=bool(payload.get("generate_demos", True)),
         normalize_demo_lufs=-14.0 if bool(payload.get("normalize_demos", True)) else None,
         recursive=bool(payload.get("recursive", False)),
+        device=d_enum,
+        gpu_id=max(0, int(payload.get("gpu_id", 0))),
+        use_fp16=parsed_fp16,
+        batch_size=max(1, min(16, int(payload.get("batch_size", 1)))),
+        segment_size=max(32, min(1024, int(payload.get("segment_size", 256)))),
         offline_mode=bool(payload.get("offline_mode", False)) or env_offline_mode(),
         proxy_url=str(payload.get("proxy_url", "")).strip() or None,
         model_dir=default_model_cache_dir(),

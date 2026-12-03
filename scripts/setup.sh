@@ -6,6 +6,15 @@ cd "$ROOT_DIR"
 
 echo "==> Erteash Stem Extractor Setup"
 
+# Optional flags: --gpu (force CUDA install), --cpu (skip CUDA auto-detect)
+GPU_MODE="auto"
+for arg in "$@"; do
+  case "$arg" in
+    --gpu) GPU_MODE="gpu" ;;
+    --cpu) GPU_MODE="cpu" ;;
+  esac
+done
+
 # Ensure Homebrew paths are visible on macOS
 export PATH="/opt/homebrew/bin:/opt/homebrew/opt/python@3.12/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 
@@ -44,6 +53,19 @@ python -m pip install --upgrade --no-cache-dir pip setuptools wheel
 
 # 4. Install package + dev dependencies without keeping pip cache (saves ~500MB)
 pip install --no-cache-dir -e ".[dev]"
+
+# 5. GPU acceleration setup (CUDA on Linux NVIDIA; Apple Silicon MPS works out-of-the-box on macOS)
+OS_NAME="$(uname -s)"
+if [ "$OS_NAME" = "Darwin" ]; then
+  if [ "$(uname -m)" = "arm64" ]; then
+    echo "==> Apple Silicon detected: PyTorch MPS GPU acceleration is enabled automatically."
+  fi
+elif [ "$GPU_MODE" = "gpu" ] || { [ "$GPU_MODE" = "auto" ] && command -v nvidia-smi >/dev/null 2>&1; }; then
+  echo "==> NVIDIA GPU detected! Installing CUDA PyTorch (cu124) & onnxruntime-gpu..."
+  pip install --no-cache-dir --force-reinstall torch torchaudio --index-url https://download.pytorch.org/whl/cu124
+  pip uninstall -y onnxruntime >/dev/null 2>&1 || true
+  pip install --no-cache-dir "onnxruntime-gpu>=1.18.0"
+fi
 
 echo ""
 echo "==> Verifying installation..."

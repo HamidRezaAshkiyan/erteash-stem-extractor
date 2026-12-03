@@ -164,6 +164,15 @@ if (-not $IsOfflinePkg -and -not (Test-Path $ErteashExe)) {
             & $uvExe pip install --python $venvPython --no-cache $AppSource
         }
 
+        if ($hasNvidia) {
+            $ui.Label.Text = "Enabling NVIDIA GPU acceleration for ONNX models..."
+            [System.Windows.Forms.Application]::DoEvents()
+            try {
+                & $uvExe pip uninstall --python $venvPython onnxruntime 2>$null
+                & $uvExe pip install --python $venvPython --no-cache "onnxruntime-gpu>=1.18.0"
+            } catch {}
+        }
+
         Stop-Transcript | Out-Null
     } catch {
         try { Stop-Transcript | Out-Null } catch {}

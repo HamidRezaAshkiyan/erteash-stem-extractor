@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "erteash-stem-extractor"
-version = "2.1.0"
+version = "2.2.0"
 description = "Studio-grade offline vocal & instrumental stem extractor (BS-RoFormer / Mel-Band RoFormer) with batch CLI, local Web UI, and Erteash Studio V2 bulk-import pipeline."
 readme = "README.md"
 requires-python = ">=3.10,<3.13"
@@ -28,6 +28,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+gpu = [
+    "onnxruntime-gpu>=1.18.0",
+]
+directml = [
+    "torch-directml>=0.2.0",
+    "onnxruntime-directml>=1.18.0",
+]
 desktop = [
     "pywebview>=5.0",
 ]
